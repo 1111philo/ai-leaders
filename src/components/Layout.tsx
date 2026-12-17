@@ -74,10 +74,14 @@ const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
 
     const location = useLocation();
 
-    // Close the mobile menu whenever the route or hash changes.
-    useEffect(() => {
+    // Close the mobile menu whenever the route or hash changes. Done during
+    // render rather than in an effect, so the old menu never paints on the new page.
+    const locationKey = location.pathname + location.hash;
+    const [menuLocation, setMenuLocation] = useState(locationKey);
+    if (menuLocation !== locationKey) {
+        setMenuLocation(locationKey);
         setIsMobileMenuOpen(false);
-    }, [location.pathname, location.hash]);
+    }
 
     // While the mobile menu is open, lock body scroll and allow Escape to close it.
     useEffect(() => {
@@ -106,7 +110,9 @@ const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
         }
     }, [location.pathname, location.hash]);
 
-    const primaryNav = [
+    // An item with `links` gets a submenu of in-page sections; one without is a
+    // plain page link.
+    const primaryNav: { name: string; path: string; links?: { name: string; href: string; id: string }[] }[] = [
         {
             name: 'For Students',
             path: '/',
@@ -135,6 +141,10 @@ const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
                 { name: 'Partnership Process', href: '/universities#process', id: 'process' },
                 { name: 'Get in Touch', href: '/universities#connect', id: 'connect' },
             ],
+        },
+        {
+            name: 'Getting Started',
+            path: '/getting-started',
         },
     ];
 
@@ -193,6 +203,7 @@ const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
                                 </Link>
                                 {/* Separate control owns the disclosure, so aria-expanded
                                     describes something that actually expands. */}
+                                {item.links && (<>
                                 <button
                                     type="button"
                                     aria-expanded={openMenu === item.path}
@@ -211,7 +222,7 @@ const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
                                         <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
                                     </svg>
                                 </button>
-                                {openMenu === item.path && (
+                                {openMenu === item.path && item.links && (
                                     <div className="absolute left-1/2 -translate-x-1/2 top-full pt-3 z-50">
                                         <ul className="min-w-44 bg-black/90 backdrop-blur-md border border-white/30 rounded-xl shadow-2xl py-2 list-none m-0">
                                             {item.links.map((link) => (
@@ -234,6 +245,7 @@ const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
                                         </ul>
                                     </div>
                                 )}
+                                </>)}
                             </li>
                         ))}
                     </ul>
@@ -301,16 +313,24 @@ const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
                             transition={{ duration: 0.2 }}
                             className="md:hidden overflow-hidden bg-black/95 backdrop-blur-md border-t border-white/30"
                         >
-                            <div className="container mx-auto px-4 py-4 space-y-6">
+                            {/* Cap the menu at the space below the nav bar and let it
+                                scroll: body scroll is locked while it's open, so on
+                                short phones the last links were otherwise unreachable. */}
+                            <div
+                                className="container mx-auto px-4 py-4 space-y-6 overflow-y-auto overscroll-contain"
+                                style={{ maxHeight: `calc(100dvh - ${navHeight ?? 80}px)` }}
+                            >
                                 {primaryNav.map((item) => (
                                     <div key={item.path}>
                                         <Link
                                             to={item.path}
                                             onClick={() => setIsMobileMenuOpen(false)}
                                             className={`block text-base font-semibold mb-2 ${location.pathname === item.path ? 'text-white' : 'text-zinc-200'}`}
+                                            aria-current={location.pathname === item.path ? 'page' : undefined}
                                         >
                                             {item.name}
                                         </Link>
+                                        {item.links && (
                                         <div className="pl-3 border-l border-white/30 space-y-1">
                                             {item.links.map((link) => (
                                                 <Link
@@ -323,6 +343,7 @@ const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
                                                 </Link>
                                             ))}
                                         </div>
+                                        )}
                                     </div>
                                 ))}
                                 <a
