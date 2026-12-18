@@ -38,7 +38,7 @@ const UniversityRequirements: React.FC = () => {
                             key={requirement.title}
                             className="relative p-8 border border-white/30 rounded-2xl bg-white/[0.02] hover:bg-white/5 hover:border-white/40 transition-all duration-300"
                         >
-                            <div className="text-4xl font-black text-white/30 mb-4">
+                            <div className="text-4xl font-black text-white/60 mb-4">
                                 {String(index + 1).padStart(2, '0')}
                             </div>
                             <h3 className="text-xl font-bold mb-3">{requirement.title}</h3>

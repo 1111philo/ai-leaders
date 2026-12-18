@@ -59,9 +59,12 @@ const FinalistsPanel: React.FC<FinalistsPanelProps> = ({
                                     <span className="block font-bold text-sm leading-tight truncate">{grad.name}</span>
                                     <span className="block text-xs text-gray-400 truncate group-hover:hidden">{grad.detail}</span>
                                     {!faded && (
-                                        <span aria-hidden="true" className="hidden text-xs text-indigo-300 group-hover:block">
-                                            View portfolio ↗
-                                        </span>
+                                        <>
+                                            <span aria-hidden="true" className="hidden text-xs text-indigo-300 group-hover:block">
+                                                View portfolio ↗
+                                            </span>
+                                            <span className="sr-only">, portfolio (opens in a new tab)</span>
+                                        </>
                                     )}
                                 </div>
                             </>
@@ -76,7 +79,6 @@ const FinalistsPanel: React.FC<FinalistsPanelProps> = ({
                                     href={grad.url}
                                     target="_blank"
                                     rel="noopener noreferrer"
-                                    aria-label={`${grad.name}, ${grad.detail} — view portfolio (opens in a new tab)`}
                                     className={`${cardClass} hover:bg-white/10 hover:border-white/50 focus:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-black`}
                                 >
                                     {inner}

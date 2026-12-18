@@ -563,7 +563,9 @@ fieldset.q{margin:0;min-width:0}
     var li=document.createElement("li");
     var b=document.createElement("button");
     b.type="button";
-    b.innerHTML='<span class="n">'+(i+1)+'</span><span class="t">'+t+'</span>';
+    // The name is built from the visible number and title (WCAG 2.5.3 Label in
+    // Name: speech users can say what they see), plus hidden position/state.
+    b.innerHTML='<span class="n">'+(i+1)+'</span> <span class="t">'+t+'</span><span class="sr-only st"></span>';
     b.addEventListener("click",function(){show(i,true)});
     li.appendChild(b); stepsEl.appendChild(li);
   });
@@ -577,7 +579,7 @@ fieldset.q{margin:0;min-width:0}
       if(k===i) b.setAttribute("aria-current","step"); else b.removeAttribute("aria-current");
       var isDone=!!seen[k] && k!==i && k<LAST;
       b.classList.toggle("done",isDone);
-      b.setAttribute("aria-label","Stop "+(k+1)+" of "+TITLES.length+": "+TITLES[k]+(isDone?", visited":""));
+      b.querySelector(".st").textContent=", stop "+(k+1)+" of "+TITLES.length+(isDone?", visited":"");
     });
     document.getElementById("prev").disabled=i===0;
     var nx=document.getElementById("next");

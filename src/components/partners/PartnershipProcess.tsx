@@ -31,10 +31,10 @@ const PartnershipProcess: React.FC = () => {
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-8 max-w-5xl mx-auto">
                     {steps.map((step, index) => (
                         <div key={step.title} className="relative">
-                            <div className="text-5xl font-black text-white/30 mb-4">
+                            <div className="text-5xl font-black text-white/60 mb-4" aria-hidden="true">
                                 {String(index + 1).padStart(2, '0')}
                             </div>
-                            <h3 className="text-xl font-bold mb-3">{step.title}</h3>
+                            <h3 className="text-xl font-bold mb-3"><span className="sr-only">Step {index + 1}: </span>{step.title}</h3>
                             <p className="text-sm text-gray-300 leading-relaxed">{step.body}</p>
                         </div>
                     ))}

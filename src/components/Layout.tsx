@@ -1,8 +1,9 @@
 
 import React, { useState, useEffect, useRef } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Link, useLocation } from 'react-router-dom';
+import { Link, useLocation, useNavigationType } from 'react-router-dom';
 import AnnouncementBanner from './AnnouncementBanner';
+import { focusElement, scrollBehavior, scrollToAndFocus } from '../lib/motion';
 
 const SlackIcon = ({ className }: { className?: string }) => (
     <svg viewBox="0 0 16 16" fill="currentColor" className={className} aria-hidden="true">
@@ -14,6 +15,7 @@ const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
     const [isScrolled, setIsScrolled] = useState(false);
     const [activeSection, setActiveSection] = useState<string>('');
     const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+    const menuButtonRef = useRef<HTMLButtonElement>(null);
     // Which desktop submenu is showing. Driven by state rather than CSS
     // :hover/:focus-within so the submenu is genuinely absent from the DOM when
     // closed — a visibility:hidden submenu can't receive focus, which left these
@@ -83,7 +85,11 @@ const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
     useEffect(() => {
         if (!isMobileMenuOpen) return;
         const onKeyDown = (e: KeyboardEvent) => {
-            if (e.key === 'Escape') setIsMobileMenuOpen(false);
+            if (e.key === 'Escape') {
+                setIsMobileMenuOpen(false);
+                // The menu (and whatever in it had focus) is about to unmount.
+                menuButtonRef.current?.focus();
+            }
         };
         document.body.style.overflow = 'hidden';
         window.addEventListener('keydown', onKeyDown);
@@ -93,18 +99,42 @@ const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
         };
     }, [isMobileMenuOpen]);
 
-    // Smooth-scroll to the anchor after navigating to a page with a hash.
+    // Single-page navigation doesn't load a new document, so the browser keeps
+    // the old scroll position and focus is left on a link that no longer exists.
+    // On every route change: start the new page at the top and move focus to
+    // its h1 (or to <main>), which screen readers announce (WCAG 2.4.3, 4.1.3).
+    // With a #hash, scroll to and focus that section instead. The previous path
+    // is tracked in a ref so the first render (and StrictMode's double effect)
+    // leaves focus alone.
+    const navigationType = useNavigationType();
+    const mainRef = useRef<HTMLElement>(null);
+    const previousPath = useRef(location.pathname);
+
     useEffect(() => {
+        const pathChanged = previousPath.current !== location.pathname;
+        previousPath.current = location.pathname;
+        if (!pathChanged && !location.hash) return;
+
         if (location.hash) {
-            const id = location.hash.substring(1);
+            const id = decodeURIComponent(location.hash.substring(1));
             // Wait a tick for the destination page to render.
             const timer = setTimeout(() => {
                 const el = document.getElementById(id);
-                if (el) el.scrollIntoView({ behavior: 'smooth' });
+                if (el) scrollToAndFocus(el);
             }, 100);
             return () => clearTimeout(timer);
         }
-    }, [location.pathname, location.hash]);
+
+        // Back/forward: let the browser restore the old position.
+        if (navigationType !== 'POP') window.scrollTo({ top: 0, left: 0, behavior: 'instant' as ScrollBehavior });
+        const frame = requestAnimationFrame(() => {
+            const main = mainRef.current;
+            if (!main) return;
+            const heading = main.querySelector<HTMLElement>('h1');
+            focusElement(heading ?? main);
+        });
+        return () => cancelAnimationFrame(frame);
+    }, [location.pathname, location.hash, navigationType]);
 
     const primaryNav = [
         {
@@ -145,7 +175,7 @@ const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
             e.preventDefault();
             const el = document.getElementById(id);
             if (el) {
-                el.scrollIntoView({ behavior: 'smooth' });
+                scrollToAndFocus(el);
                 window.history.pushState(null, '', href);
             }
         }
@@ -161,7 +191,7 @@ const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
             </a>
             <nav aria-label="Main navigation" className={`fixed w-full z-50 transition-all duration-300 ${isScrolled ? 'bg-black/80 backdrop-blur-md border-b border-white/30' : 'bg-transparent'}`}>
                 <div ref={navBarRef} className="container mx-auto px-4 md:px-6 py-4 flex justify-between items-center">
-                    <Link to="/" className="text-xl md:text-2xl font-bold tracking-tighter cursor-pointer" onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}>AI LEADERS</Link>
+                    <Link to="/" className="text-xl md:text-2xl font-bold tracking-tighter cursor-pointer" onClick={() => window.scrollTo({ top: 0, behavior: scrollBehavior() })}>AI LEADERS</Link>
                     <ul className="hidden md:flex space-x-8 text-sm font-medium list-none m-0 p-0">
                         {primaryNav.map((item) => (
                             <li
@@ -272,6 +302,7 @@ const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
                             Sign Up
                         </Link>
                         <button
+                            ref={menuButtonRef}
                             type="button"
                             onClick={() => setIsMobileMenuOpen((open) => !open)}
                             aria-label={isMobileMenuOpen ? 'Close menu' : 'Open menu'}
@@ -339,7 +370,8 @@ const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
 
             {location.pathname !== '/graduation' && <AnnouncementBanner topOffset={navHeight} />}
 
-            <main id="main-content" className="flex-grow">
+            {/* tabIndex lets the skip link and route changes move focus here. */}
+            <main id="main-content" ref={mainRef} tabIndex={-1} className="flex-grow focus:outline-none">
                 {children}
             </main>
 

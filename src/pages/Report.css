@@ -209,7 +209,7 @@
 .report .syl-facts div{border-bottom:1px solid var(--line)}
 .report .syl-facts div:nth-child(2n){border-right:0}
 .report .syl-facts div:last-child{grid-column:1/-1;border-bottom:0}}
-.report .syl h4.sh{display:flex;align-items:baseline;gap:10px;font-size:22px;margin:34px 0 12px}
+.report .syl h4.sh{display:flex;align-items:baseline;gap:10px;font-size:22px;font-weight:700;margin:34px 0 12px}
 .report .syl h4.sh small{font-size:12px;font-weight:600;letter-spacing:.1em;color:var(--purple)}
 .report .syl p.body{color:var(--muted);font-size:15px;max-width:68ch}
 .report .syl p.body strong{color:var(--fg)}

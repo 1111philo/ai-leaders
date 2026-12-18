@@ -8,7 +8,20 @@
   font-weight: 400;
 
   color-scheme: dark;
-  scroll-behavior: smooth;
+}
+
+/* Smooth scrolling only for people who haven't asked for reduced motion. */
+@media (prefers-reduced-motion: no-preference) {
+  :root {
+    scroll-behavior: smooth;
+  }
+}
+
+/* Headings and sections that receive focus from script (route changes, in-page
+   jumps, form confirmations) aren't controls and aren't in the Tab order, so
+   they don't need a focus ring. Real controls keep theirs. */
+:where([tabindex="-1"]):focus {
+  outline: none;
 }
 
 body {

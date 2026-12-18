@@ -1,4 +1,4 @@
-import { motion } from 'framer-motion';
+import { motion, useReducedMotion } from 'framer-motion';
 import { Link, useLocation } from 'react-router-dom';
 
 // Pages aimed at institutions get a different banner that points to the
@@ -12,6 +12,10 @@ interface AnnouncementBannerProps {
 
 const AnnouncementBanner = ({ topOffset }: AnnouncementBannerProps) => {
     const { pathname } = useLocation();
+    // WCAG 2.2.2: the shimmer and the text pulse used to loop forever on every
+    // page. They now play briefly (under five seconds) and stop, and not at
+    // all when reduced motion is requested.
+    const reduce = useReducedMotion();
     const showReport = REPORT_PAGES.includes(pathname);
     const cta = showReport
         ? {
@@ -31,7 +35,7 @@ const AnnouncementBanner = ({ topOffset }: AnnouncementBannerProps) => {
     // is a notice sitting below the header.
     return (
         <motion.div
-            initial={{ opacity: 0, y: -20 }}
+            initial={reduce ? false : { opacity: 0, y: -20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.5 }}
             className={`relative w-full bg-gradient-to-r ${cta.background} border-b overflow-hidden`}
@@ -39,19 +43,16 @@ const AnnouncementBanner = ({ topOffset }: AnnouncementBannerProps) => {
             role="region"
             aria-label="Announcement"
         >
-            {/* Animated background accent */}
-            <motion.div
-                className="absolute inset-0 bg-gradient-to-r from-transparent via-white/5 to-transparent motion-reduce:hidden"
-                animate={{
-                    x: ['-100%', '100%'],
-                }}
-                transition={{
-                    duration: 3,
-                    repeat: Infinity,
-                    ease: 'linear',
-                }}
-                aria-hidden="true"
-            />
+            {/* Background accent: a single sweep */}
+            {!reduce && (
+                <motion.div
+                    className="absolute inset-0 bg-gradient-to-r from-transparent via-white/5 to-transparent"
+                    initial={{ x: '-100%' }}
+                    animate={{ x: '100%' }}
+                    transition={{ duration: 3, ease: 'linear' }}
+                    aria-hidden="true"
+                />
+            )}
 
             {/* Subtle pattern overlay */}
             <div className="absolute inset-0 opacity-10" style={{
@@ -62,14 +63,14 @@ const AnnouncementBanner = ({ topOffset }: AnnouncementBannerProps) => {
             <div className="relative container mx-auto px-4 md:px-6 py-3.5 flex flex-col sm:flex-row items-center justify-center gap-3 sm:gap-5">
                 <motion.p
                     className="text-white text-sm md:text-base font-semibold text-center sm:text-left tracking-wide"
-                    animate={{ scale: [1, 1.02, 1] }}
-                    transition={{ duration: 2, repeat: Infinity, ease: "easeInOut" }}
+                    animate={reduce ? undefined : { scale: [1, 1.02, 1] }}
+                    transition={{ duration: 2, repeat: 1, ease: "easeInOut" }}
                 >
                     <span aria-hidden="true">🎉 </span>Cohort One Complete!
                 </motion.p>
                 <Link
                     to={cta.to}
-                    className={`px-6 py-2 text-sm font-bold bg-white rounded-full hover:shadow-lg transition-all duration-300 hover:scale-105 focus:outline-none focus:ring-2 focus:ring-white focus:ring-offset-2 whitespace-nowrap ${cta.button}`}
+                    className={`px-6 py-2 text-sm font-bold bg-white rounded-full hover:shadow-lg transition-all duration-300 hover:scale-105 motion-reduce:hover:scale-100 focus:outline-none focus:ring-2 focus:ring-white focus:ring-offset-2 whitespace-nowrap ${cta.button}`}
                 >
                     {cta.label} <span aria-hidden="true">→</span>
                 </Link>

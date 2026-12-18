@@ -1,0 +1,194 @@
+import { test, expect, settle, axeViolations } from './fixtures';
+
+// Forms: WCAG 3.3.1 Error Identification, 3.3.2 Labels or Instructions,
+// 4.1.3 Status Messages, 2.4.3 Focus Order, 1.3.5 Identify Input Purpose,
+// 1.4.11 Non-text Contrast (field borders).
+
+const INQUIRY_FORMS = [
+    {
+        path: '/partners',
+        submit: /Get in Touch/,
+        fields: [
+            { id: 'company', label: /Company or Organization/, value: 'Acme', autocomplete: 'organization' },
+            { id: 'name', label: /Your Name/, value: 'Ada Lovelace', autocomplete: 'name' },
+            { id: 'email', label: /Work Email/, value: 'ada@example.com', autocomplete: 'email' },
+            { id: 'technology', label: /What Technology/, value: 'Our analytics product.', autocomplete: null },
+        ],
+    },
+    {
+        path: '/universities',
+        submit: /Submit Inquiry/,
+        fields: [
+            { id: 'institution', label: /Institution Name/, value: 'State University', autocomplete: 'organization' },
+            { id: 'name', label: /Your Name/, value: 'Grace Hopper', autocomplete: 'name' },
+            { id: 'email', label: /^Email/, value: 'grace@example.edu', autocomplete: 'email' },
+            { id: 'message', label: /Tell Us About Your Interest/, value: 'We would like to partner.', autocomplete: null },
+        ],
+    },
+];
+
+for (const form of INQUIRY_FORMS) {
+    test.describe(`${form.path} inquiry form`, () => {
+        test('labels show a visible required marker and fields are required', async ({ page }) => {
+            await page.goto(`${form.path}#connect`);
+            await settle(page);
+            for (const field of form.fields) {
+                const label = page.locator(`label[for="${field.id}"]`);
+                await expect(label).toContainText('(required)');
+                await expect(label).toBeVisible();
+                const control = page.getByLabel(field.label);
+                await expect(control).toHaveAttribute('required', '');
+                if (field.autocomplete) await expect(control).toHaveAttribute('autocomplete', field.autocomplete);
+            }
+            await expect(page.locator('#connect form')).toHaveAttribute('novalidate', '');
+        });
+
+        test('submitting with errors announces them and focuses the first invalid field', async ({ page }) => {
+            await page.goto(`${form.path}#connect`);
+            await settle(page);
+            await page.getByLabel(form.fields[1].label).fill(form.fields[1].value);
+            await page.getByRole('button', { name: form.submit }).click();
+
+            await expect(page.getByRole('alert')).toContainText('Please fix the 3 fields marked below.');
+            const first = page.locator(`#${form.fields[0].id}`);
+            await expect(first).toBeFocused();
+            await expect(first).toHaveAttribute('aria-invalid', 'true');
+            const describedBy = await first.getAttribute('aria-describedby');
+            expect(describedBy).toBe(`${form.fields[0].id}-error`);
+            await expect(page.locator(`#${describedBy}`)).toBeVisible();
+            expect(await axeViolations(page, '#connect')).toEqual([]);
+        });
+
+        test('an invalid email is explained', async ({ page }) => {
+            await page.goto(`${form.path}#connect`);
+            await settle(page);
+            for (const field of form.fields) await page.getByLabel(field.label).fill(field.id === 'email' ? 'not-an-email' : field.value);
+            await page.getByRole('button', { name: form.submit }).click();
+            await expect(page.locator('#email')).toBeFocused();
+            await expect(page.locator('#email-error')).toContainText('valid email address');
+        });
+
+        test('a successful submission moves focus to the confirmation', async ({ page }) => {
+            await page.goto(`${form.path}#connect`);
+            await settle(page);
+            for (const field of form.fields) await page.getByLabel(field.label).fill(field.value);
+            await page.getByRole('button', { name: form.submit }).click();
+            const thanks = page.getByRole('heading', { name: /Thanks — We'll Be in Touch/ });
+            await expect(thanks).toBeFocused();
+            expect(await axeViolations(page, '#connect')).toEqual([]);
+        });
+    });
+}
+
+test.describe('home waitlist form', () => {
+    test('validation errors are announced and focus the first invalid field', async ({ page }) => {
+        await page.goto('/#apply');
+        await settle(page);
+        await page.getByRole('button', { name: 'Register', exact: true }).click();
+        await expect(page.getByRole('alert')).toContainText('Please fix the');
+        await expect(page.locator('#waitlist-name')).toBeFocused();
+        await expect(page.locator('#waitlist-name')).toHaveAttribute('aria-describedby', 'waitlist-name-error');
+    });
+
+    test('inputs identify their purpose with autocomplete', async ({ page }) => {
+        await page.goto('/#apply');
+        await settle(page);
+        const expected: Record<string, string> = {
+            'waitlist-name': 'name',
+            'waitlist-email': 'email',
+            'waitlist-portfolio': 'url',
+            'waitlist-linkedin': 'url',
+            'waitlist-github': 'url',
+            'waitlist-employer': 'organization',
+            'waitlist-job_title': 'organization-title',
+            'waitlist-phone': 'tel',
+        };
+        for (const [id, token] of Object.entries(expected)) {
+            await expect(page.locator(`#${id}`)).toHaveAttribute('autocomplete', token);
+        }
+    });
+
+    test('a successful registration moves focus to the confirmation', async ({ page }) => {
+        await page.goto('/#apply');
+        await settle(page);
+        await page.locator('#waitlist-name').fill('Ada Lovelace');
+        await page.locator('#waitlist-email').fill('ada@example.com');
+        await page.locator('#waitlist-group').selectOption({ index: 1 });
+        await page.locator('#waitlist-phone').fill('(312) 555-0123');
+        await page.locator('#waitlist-status').selectOption('Graduate');
+        await page.getByRole('button', { name: 'Register', exact: true }).click();
+        const done = page.getByText(/You're on the Cohort 2 Waitlist/);
+        await expect(done).toBeFocused();
+    });
+
+    test.describe('when the server rejects the registration', () => {
+        test.use({ stubOptions: { waitlistPostError: 'That email is already on the list.' } });
+        test('the error is announced and focus stays on the form', async ({ page }) => {
+            await page.goto('/#apply');
+            await settle(page);
+            await page.locator('#waitlist-name').fill('Ada Lovelace');
+            await page.locator('#waitlist-email').fill('ada@example.com');
+            await page.locator('#waitlist-group').selectOption({ index: 1 });
+            await page.locator('#waitlist-phone').fill('(312) 555-0123');
+            await page.locator('#waitlist-status').selectOption('Graduate');
+            const button = page.getByRole('button', { name: 'Register', exact: true });
+            await button.click();
+            await expect(page.getByRole('alert')).toContainText('That email is already on the list.');
+            await expect(button).toBeFocused();
+        });
+    });
+
+    for (const state of [
+        { name: 'closed', opts: { waitlistOpen: false }, text: /Registration is closed/ },
+        { name: 'unavailable', opts: { waitlistUnavailable: true }, text: /Registration couldn't load/ },
+    ]) {
+        test.describe(`when registration is ${state.name}`, () => {
+            test.use({ stubOptions: state.opts });
+            test('the message is shown and passes axe', async ({ page }) => {
+                await page.goto('/#apply');
+                await settle(page);
+                await expect(page.getByText(state.text)).toBeVisible();
+                expect(await axeViolations(page, '#apply')).toEqual([]);
+            });
+        });
+    }
+});
+
+test.describe('lesson assessment', () => {
+    test('works with inline messages instead of browser pop-ups', async ({ page }) => {
+        await page.goto('/lessons/0.1-professional-communication-typing-clarity');
+        await settle(page);
+        const assess = page.getByRole('button', { name: 'Assess My Work' });
+        await assess.click();
+        const work = page.getByLabel('Your work');
+        await expect(work).toBeFocused();
+        await expect(page.locator('#assessment-submission-error')).toBeVisible();
+
+        await work.fill('Hi team, I am excited to join.');
+        await assess.click();
+        await expect(page.getByRole('status').filter({ hasText: 'Passed' })).toBeVisible();
+
+        const submit = page.getByRole('button', { name: 'Submit to Record' });
+        await submit.click();
+        const email = page.getByLabel(/Email address/);
+        await expect(email).toBeFocused();
+        await expect(email).toHaveAttribute('aria-describedby', 'assessment-email-error');
+
+        await email.fill('ada@example.com');
+        await submit.click();
+        await expect(page.getByRole('heading', { name: 'Lesson Completed!' })).toBeFocused();
+    });
+
+    test('the AI tutor conversation is a labelled log', async ({ page }) => {
+        await page.goto('/lessons/0.1-professional-communication-typing-clarity');
+        await settle(page);
+        const log = page.getByRole('log', { name: 'Conversation with AI tutor' });
+        await expect(log).toBeVisible();
+        await page.getByLabel('Ask the AI tutor a question').fill('What is BLUF?');
+        await page.getByLabel('Ask the AI tutor a question').press('Enter');
+        await expect(log).toContainText('mock response');
+        // Focus stays in the question field, ready for the next question.
+        await expect(page.getByLabel('Ask the AI tutor a question')).toBeFocused();
+        expect(await page.evaluate(() => window.scrollY)).toBe(0);
+    });
+});
