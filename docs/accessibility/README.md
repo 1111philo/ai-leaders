@@ -103,7 +103,7 @@ these methods:
    - Animations still running after 5 seconds, with and without reduced motion.
    - PDF structure.
 
-   192 tests run on every pull request (`.github/workflows/accessibility.yml`). The suite itself is
+   214 tests run on every pull request (`.github/workflows/accessibility.yml`). The suite itself is
    type-checked in CI (`npm run typecheck:tests`).
 3. **Contrast measurement in the browser.** Colours are computed after the oklch
    colours are resolved, against the real background. This covers the pairs from R4 and the new colours.
@@ -116,6 +116,11 @@ these methods:
    desktop, phone and a 400% zoom proxy; visual checks (reflow, real CSS zoom, text spacing, contrast, motion and
    forced colours); semantics and accessibility-tree inspection; and a code review of the
    full diff for regressions; and a check of the static orientation page and the PDF. Each finding was then adversarially re-checked, and a completeness critic reviewed the whole.
+   Two more rounds followed on later builds (see [Independent verification](#independent-verification)):
+   round 2 with four methods (behaviour of each fix, a full-site regression sweep, a code review
+   of the diff, and the static page and PDF) plus a critic, and round 3, which re-checked the
+   round 2 fixes by behaviour and by code and PDF review. New tests were checked against the
+   code before the fix, to confirm that they fail there.
 6. **PDF checks.**
    - pdf-lib structure checks (title, `/Lang`, `MarkInfo`, `DisplayDocTitle`, heading order, lists, figure alt text).
    - [veraPDF](https://verapdf.org/) 1.28.2 with the PDF/UA-1 profile, also run as a separate CI job (`tests/verapdf/pom.xml`).
@@ -173,7 +178,7 @@ Notes on the spot checks in the request:
 
 ### Regression suite
 
-`npm run test:a11y`: 192 tests, all passing on the fixed build in Chromium. `npx tsc -b` and
+`npm run test:a11y`: 214 tests, all passing on the fixed build in Chromium. `npx tsc -b` and
 `npm run typecheck:tests` pass. veraPDF 1.28.2 reports PASS for the syllabus PDF on PDF/UA-1. `npm run lint` reports 2 errors that already existed at baseline, both outside this change
 (`Layout.tsx` setState inside an effect, and `services/ai.ts` `any`).
 
@@ -216,7 +221,70 @@ failure, but it was tidied anyway. The critic's gap check added these, all now f
 
 It also flagged untested areas, which are listed under manual review below.
 
-<!-- FINAL-VERIFICATION -->
+**Post-fix verification, round 2 (build 9d50a46).** Four methods, each with an adversarial
+verifier, and a critic. 75 fixes were confirmed working across the methods.
+
+| Method | Fixes confirmed working | Problems confirmed | Of those, caused by this branch |
+| --- | --- | --- | --- |
+| Behaviour of each fix (keyboard, mouse, 375 and 320 px, motion settings) | 20 | 6 | 3 |
+| Full-site regression sweep (all routes, axe, Tab walks, reflow, text spacing, forced colours) | 20 | 1 | 1 |
+| Code review of the diff since round 1 | 18 | 8 | 6 |
+| Static orientation page and PDF | 17 | 7 | 2 |
+
+"Caused by this branch" uses the adversarial verifiers' judgement. No problem was refuted. Several appeared under more than one method, so the 22 rows describe 16 distinct problems:
+
+- **Moderate, caused by this branch.** After moving between pages within the app, the
+  submenu's `aria-current="location"` marker went stale: a section id shared between pages
+  (`#connect`) stayed marked on the wrong page, and the new page's sections were not tracked.
+  Direct page loads were correct. (Baseline had the same stale state, but shown only by colour.)
+- **Moderate, already at baseline.** Two quick presses on an orientation channel button left it
+  stuck on "Copied", so its visible label was no longer part of its name (2.5.3).
+- **Minor, PDF.** The parent tree still pointed 48 pieces of list content at `LI` after they had been
+  moved into `LBody`; the module headings' tag text read "MODULE 0Foundations"; the "≤" in
+  "≤12 weeks" mapped to a private-use character, so it would be read as "12 weeks"; the tag text
+  has no space at soft line breaks.
+- **Minor, forms.** Editing a marked field cleared its error and the summary even when the value
+  was still invalid, and the summary's count ("4 fields") didn't change as fields were fixed.
+- **Minor, others.** The channel-name copy fallback lost its selection after 4 seconds, while the
+  announcement still said it was selected. The carousel announcement ran paragraphs together
+  ("future.This"), and its status kept describing an old slide after autoplay moved on. Markdown
+  headings in tutor replies would become real `h1`/`h2` elements inside the log. Inline code
+  showed CSS backticks that are read aloud. With text spacing increased at 320 px, the menu
+  button was pushed 2 px off screen. At 320 px the quiz overflowed its card by 12 px with
+  fallback fonts. The orientation intro said "five stops" while the stepper shows six. The
+  orientation copy buttons showed "Copied" while their name still said "Copy …" (2.5.3).
+- **Advisory.** The scroll-clear-of-the-nav nudge still fired on mouse clicks into text fields,
+  because text fields match `:focus-visible` on mouse focus too.
+
+All of these were fixed in e066602, each with a regression test that fails on the code before the
+fix, except the PDF soft line-break joins (see [Remaining issues](#remaining-issues)). The
+critic also noted limits on the round 2 evidence:
+- every method used Chromium only, with no real screen reader;
+- 1.4.4 at 200% desktop zoom, 1.3.4 landscape, alt-text quality and 3.2.3/3.2.4 consistency
+  between the orientation page and the app were not tested;
+- some fixes were confirmed by reading the code rather than by behaviour: the tutor "Thinking…"
+  pulse under a slow reply, and the old fragment crash, because no build that crashed was served.
+
+**Post-fix verification, round 3 (build e066602).** Two methods, each with an adversarial
+verifier: behaviour (keyboard, mouse, 1280/375/320 px, both motion settings, clipboard granted and
+refused) and a line-by-line code review of the diff, with the PDF checked by the reviewer's own parser
+and veraPDF. Both confirmed every fix from round 2: the section marker, the nudge, the forms, the
+carousel, the tutor, the orientation buttons and quiz, the 320 px nav and the PDF structure. Neither verifier disputed any
+confirmation. Of 10 problems reported, 9 were confirmed and 1 refuted, and they describe 7 distinct items:
+
+| Problem | Severity | Caused by this branch | Outcome |
+| --- | --- | --- | --- |
+| With text spacing and fallback fonts at 768–830 px, the "Sign Up" pill ran off the right edge (1.4.12) | minor to moderate | no (baseline had it) | fixed in 9076cf1, with a test at 768, 800 and 830 px |
+| AI tutor links: every link opened a new tab, including empty (unsafe, blanked) and in-page links | advisory | yes | fixed in 9076cf1; only web links open a new tab, and unsafe ones are plain text |
+| The menu button's focus ring lost about 3 px at the right edge at 320 px with text spacing | advisory | no | fixed in 9076cf1 |
+| After a successful inquiry, the submenu stopped marking "Get in Touch", because the confirmation replaces the section | advisory | no | fixed in 9076cf1 |
+| PDF fix-up script: edge cases the current PDF doesn't contain (marked content in form XObjects, direct-object elements) | advisory (tooling) | yes | fixed in 9076cf1, with a synthetic-PDF test |
+| The "Please fix N fields" alert is re-announced each time a field becomes valid | advisory | yes | kept on purpose: the count stays true, and it changes at most once per fixed field (see Remaining issues) |
+| Tall scrolling regions on `/report` take focus with their top under the nav | advisory (2.4.11, WCAG 2.2) | no | by design (see Remaining issues) |
+| *Refuted:* after a mouse click, focus moved by assistive technology would miss the nudge | — | — | the browser's own scroll into view honours `scroll-padding-top`, so the field still lands clear of the nav |
+
+The round 4 fixes in 9076cf1 have regression tests that fail on the code before the fix. They were checked by the
+full suite but have not had a separate independent verification round.
 
 
 ## Changes made
@@ -259,6 +327,9 @@ Each change is listed against the December 18 review item (R1–R9) or as **new*
 | New: smaller follow-ups (4.1.2, 4.1.3, 2.4.7, 2.5.8 advisory) | `aria-controls` is set only while the mobile menu exists. After passing an assessment, screen-reader users hear what to do next. The tutor status pulses only while loading. The collapsed syllabus can scroll its last line clear of the fade. Desktop nav targets no longer overlap at tablet widths. | `Layout.tsx`, `LessonAssessment.tsx`, `LessonChat.tsx`, `Report.css` |
 | New: code-review follow-ups (3.3.1, robustness) | The "Please fix…" summary goes away once every marked field is fixed. A malformed URL fragment no longer crashes the page. The scroll-clear-of-the-nav nudge runs for keyboard focus only, so it cannot move a target out from under a mouse click. The PDF post-processor's tokenizer no longer hangs on unusual content streams. | `InquiryForm.tsx`, `WaitlistForm.tsx`, `Layout.tsx`, `scripts/pdf-ua-fixups.mjs` |
 | New: completeness follow-ups (1.4.1, 4.1.3) | Submenus mark the section in view with `aria-current="location"` plus weight and a bar, not just colour. Report carousel slides that the person changes are announced through a status region; autoplay is not announced. AI tutor replies render as markdown. | `Layout.tsx`, `Report.tsx`, `report.html`, `LessonChat.tsx` |
+| New: final-verification follow-ups (1.3.1, 4.1.2, 3.3.1, 4.1.3, 2.5.3, 1.4.12) | The submenu's section marker is rebuilt on every route change and tied to the page it measured, so it never carries over to another page. The nav nudge tracks whether the last input was a pointer. Marked fields are re-checked as they are edited, and the summary's count follows them. Carousel announcements keep paragraph spaces, and the status is cleared when autoplay moves on. Tutor reply headings render as bold text, inline code has no read-aloud backticks, and links say they open a new tab. Orientation copy buttons keep their visible label in their name and can't stick; the selection fallback lasts until you move on; the quiz fits at 320 px; the intro says the quiz is stop 6. The menu button stays on screen with text spacing at 320 px. | `Layout.tsx`, `InquiryForm.tsx`, `WaitlistForm.tsx`, `Report.tsx`, `LessonChat.tsx`, `public/orientation/index.html` |
+| New: PDF structure follow-ups (1.3.1, 4.1.2) | The parent tree follows content moved into `LBody`, the module headings carry `/ActualText` ("Module 0: Foundations"), and the "≤12" stat maps to a real "≤". | `scripts/pdf-ua-fixups.mjs`, `scripts/build-syllabus-pdf.mjs`, PDF |
+| New: round 3 follow-ups (1.4.12, 2.4.7, 1.3.1) | Tighter nav spacing below the large breakpoint, so every control stays on screen with text spacing at 768–830 px and at 320 px. Tutor links: only web links open a new tab. The submenu follows sections that are replaced (the inquiry confirmation). The PDF fix-up handles marked content in form XObjects and direct-object elements. | `Layout.tsx`, `lib/tutorMarkdown.tsx`, `LessonChat.tsx`, `scripts/pdf-ua-fixups.mjs` |
 | Tooling | Playwright and axe regression suite (`tests/a11y`, type-checked with `tsconfig.tests.json`), CI workflow with a veraPDF job, `build:a11y` and `build:syllabus-pdf` scripts, lint fixes in touched files. | `playwright.config.ts`, `.github/workflows/accessibility.yml`, `package.json` |
 
 ## Remaining issues
@@ -270,22 +341,24 @@ verification; each needs a decision, a content change or a check we couldn't do 
 | --- | --- | --- |
 | `/lessons` and the 21 lesson pages are live but nothing links to them; `/report` is linked only from the banner on `/partners` and `/universities` | Product decision (the December 18 review noted the lessons). A crawl of every visible link found no route into the curriculum from the main pages, and there is no sitemap or search. This bears on 2.4.5 Multiple Ways, if these pages count as part of the same set. | Link them from the navigation, or unpublish them. |
 | `/orientation/` is not linked from the site | Reached from emails or links shared elsewhere. 2.4.5 judgement. | Confirm the intended entry points. |
-| Untagged PDF text has no space where a line wraps (for example "participantsin") | Chromium emits no space glyph at soft line breaks. `pdftotext` and most readers infer the space; some screen readers may not. | Check with Acrobat and NVDA/JAWS, or have the PDF remediated by a specialist if it matters. |
-| Report carousel: when paused, a slide change may not be announced | The live region changes visibility rather than content. Behaviour differs between screen readers. | Screen-reader test. Consider announcing "Slide n of 6" in the live region. |
+| PDF tag text has no space where a line wraps (for example "for busy" tagged as "forbusy") or between stacked blocks ("Skillful AI use" + "Artifacts…") | Chromium emits no space glyph at soft line breaks: about 30 wraps and several stacked label/description blocks. Readers that use the text's position (`pdftotext`, pypdf, most viewers) insert the space; a reader that only joins the tag text would not. The module headings, where it mattered most, now carry `/ActualText`. | Check with Acrobat Read Out Loud and NVDA/JAWS. If they join the words, have the PDF remediated by a specialist or add `/ActualText` per paragraph. |
+| Report carousel announcements | Slide changes the person makes are announced through a polite status region ("Testimonial n of 6: …"); autoplay is not. Not yet heard in a real screen reader. | Screen-reader test. |
 | Labels styled as uppercase (`NAME`, `GET STARTED`) | Chromium exposes the transformed text. Some screen readers spell all-caps words out letter by letter. | Screen-reader test. |
 | Waitlist "closed" and "unavailable" messages are not announced | They replace a loading message on page load, without user action. Arguably not a 4.1.3 status message. | Screen-reader test, then decide. |
 | Home hero tagline "Connect to Living-Wage Careers." is an `h2` with no section under it | Best practice, not a failure. | Content and design decision. |
 | Fixed nav takes about a third of the screen at 400% zoom | Not a 1.4.10 failure (no content lost) but tiring at high zoom. | Low-vision user test; consider a nav that hides when you scroll. |
-| Orientation hero says "five stops" while the stepper has six | Content accuracy | Content owner to fix the wording. |
 | AI tutor chat height | Now capped to the window height (`min(600px, 100vh - 8rem)`), so the input stays reachable on short windows. With text-only enlargement to 200% the message area still gets small. Page zoom reflows correctly. | Low-vision user test. |
 | Syllabus PDF: list items have no `Lbl`, and its URLs are plain text, not link annotations | veraPDF passes; PDF/UA allows lists without labels, and the printed URLs are readable. A reader can't follow them as links. | Specialist PDF review; add link annotations if people need to follow them from the PDF. |
 | Back/forward navigation keeps focus where the browser leaves it | By design: on back/forward we let the browser restore the scroll position and move focus to the `h1`, which can be out of view. | Screen-reader and keyboard test; decide whether to keep the scroll position or the heading in view. |
 | Orientation "eyebrow" labels above headings (for example "Stop 2") are separate text, not part of the heading | Not a failure; screen readers hear them just before the heading. | Content decision; screen-reader test. |
-| Orientation copy buttons briefly change their visible label to "Copied" | While the label shows "Copied", the accessible name still starts with "Copy" (2.5.3). It lasts about 2 seconds (4 seconds after a failed copy), and a status message announces the result. | Speech-input test. |
+| Orientation copy buttons briefly change their visible label to "Copied" | The accessible name now changes with it ("Copied channel name …"), so 2.5.3 holds, but a speech-input user who says "click Copy" during those 2 seconds may not match. | Speech-input test. |
 | Orientation completion relies on a screenshot of the pass "ticket" uploaded to plato | People who are blind or have low vision, or who use switch access, may not be able to take or check a screenshot, and there is no text alternative to copy. This is a process question rather than a single success criterion. | Offer a copyable completion code or a direct submit; test the upload step in plato. |
 | reCAPTCHA v3 rejection | With v3 there is no challenge: a person scored as a bot sees the error message, which offers the email address as the alternative. Not tested with the real service. | Test with the real service; keep the email alternative. |
 | `/orientation/` has no skip link | It has `header`, `main` and `nav` landmarks and one page of content, so 2.4.1 is probably met by landmarks and headings. | Screen-reader check; add a skip link if the header grows. |
 | Deep links (for example `/partners`) return HTTP status 404 on GitHub Pages | The deploy copies `index.html` to `404.html`, so the app renders correctly but with a 404 status. Not a WCAG issue; it affects link checkers, search engines and some monitoring tools. | Consider a host that supports SPA rewrites, or prerendered routes. |
+| Submenu "current section" bar in forced colours | The bar is a box-shadow, which forced-colours mode removes; the bold weight and `aria-current` remain. | Check in Windows High Contrast; accept the weight cue or add a border. |
+| The nav nudge leaves very tall focusable areas partly under the nav (the syllabus and goals scroll regions on `/report`, tall controls at 320x256) | Deliberate: an area taller than the space below the nav can't be fully shown, so it is left where the browser puts it, partly visible. Meets 2.4.7 (and 2.4.11 in WCAG 2.2, which needs it not entirely hidden). | None needed unless testing shows a problem. |
+| The "Please fix N fields" alert is re-announced each time a field becomes valid | The count is kept true (round 2 found a stale count), so the `role="alert"` text changes at most once per fixed field. Screen-reader users hear "Please fix the 2 fields…" as they fix each one. 4.1.3 is met; whether this helps or interrupts is a user-testing question. | Screen-reader test; if it is too chatty, move the live count to a polite region and keep the alert for the submit message. |
 | 2 lint errors | They predate this branch and sit in code this branch doesn't change for accessibility (`Layout.tsx` setState in an effect, `services/ai.ts` `any`). | Separate clean-up. |
 
 ## What still needs manual or specialist review
@@ -298,8 +371,9 @@ Automated checks and scripted browser checks cannot settle these. Plan for each 
    orientation stepper and quiz, and the syllabus PDF in Acrobat.
 2. **Full manual keyboard pass in Firefox and Safari.** Our keyboard walks ran in Chromium only. Safari's
    default of skipping links on Tab, and Firefox's focus behaviour after content is removed, can differ.
-3. **Real zoom and reflow.** Browser zoom at 200% and 400% on a 1280 px window, OS text-size settings,
-   and real phones in portrait and landscape. We used a 320x256 viewport and CSS zoom as proxies.
+3. **Real zoom and reflow.** Browser zoom at 200% (1.4.4) and 400% on a 1280 px window, OS text-size settings,
+   and real phones in portrait and landscape (1.3.4; for example the tutor panel in a 375 px-tall
+   landscape window). We used a 320x256 viewport and CSS zoom as proxies.
 4. **Windows High Contrast / forced colours** on a real Windows machine. We used Chromium's emulation.
 5. **Image and content review.** Whether the alt text and text alternatives are accurate: report charts
    (`role="img"` labels), the plato screenshot, partner logos. Whether the 34 portfolio screenshots should
@@ -329,7 +403,9 @@ Automated checks and scripted browser checks cannot settle these. Plan for each 
     - The real plato user-fields configuration, which may send field types the stub doesn't.
     - The assessment's failure messages.
     - The confirmation emails the forms send.
-14. **Measurement caveats.** Contrast, reflow and text-spacing results were measured with the web fonts
+14. **Consistency between the app and the static orientation page (3.2.3, 3.2.4).** `/orientation/` has its own
+    header and navigation; compare the order and naming of shared controls with the app's nav and footer.
+15. **Measurement caveats.** Contrast, reflow and text-spacing results were measured with the web fonts
     stubbed (fallback fonts). Values close to a threshold should be rechecked with Figtree, Bricolage and
     JetBrains Mono loaded.
 
