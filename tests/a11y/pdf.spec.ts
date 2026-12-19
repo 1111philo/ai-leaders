@@ -1,9 +1,9 @@
 import { test, expect } from '@playwright/test';
 import { readFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { PDFArray, PDFBool, PDFDict, PDFDocument, PDFName, PDFRef, PDFString, PDFHexString, PDFRawStream, decodePDFRawStream } from 'pdf-lib';
-// @ts-expect-error -- plain JavaScript build helper without type declarations
 import { markUntaggedAsArtifact } from '../../scripts/pdf-ua-fixups.mjs';
 
 // The Cohort 2 syllabus PDF linked from /report. Title II covers conventional
@@ -20,9 +20,11 @@ const text = (v: unknown) => (v instanceof PDFString || v instanceof PDFHexStrin
 test('the Cohort 2 syllabus PDF is tagged, titled and has a language', async () => {
     const pdf = await PDFDocument.load(readFileSync(PDF_PATH), { updateMetadata: false });
     const catalog = pdf.catalog;
-    const lookup = <T>(v: unknown, type: new (...args: never[]) => T): T | undefined => {
+    // pdf-lib's classes have non-public constructors, so type the result from
+    // the class's prototype rather than with InstanceType.
+    const lookup = <C extends typeof PDFDict | typeof PDFArray>(v: unknown, type: C): C['prototype'] | undefined => {
         const resolved = v instanceof PDFRef ? pdf.context.lookup(v) : v;
-        return resolved instanceof type ? resolved : undefined;
+        return resolved instanceof type ? (resolved as C['prototype']) : undefined;
     };
 
     expect(pdf.getTitle()).toBe('AI Leaders Cohort 2 Course Syllabus & Pacing Guide');
@@ -109,6 +111,28 @@ test('the artifact fix-up wraps only content outside marked content', () => {
     expect(content).toContain('(Hello) Tj'); // tagged text is untouched
     expect(content).not.toContain('/Artifact BMC\n(Hello)');
     expect(content).toContain('0 0 5 5 re\nW\nn'); // clipping paths are not wrapped
+});
+
+test('the artifact fix-up neither hangs nor mis-parses edge-case content', () => {
+    // Run in a child process with a time limit: an infinite loop in the
+    // tokenizer is synchronous, so the test timeout alone could not stop it.
+    const script = `
+        import { markUntaggedAsArtifact } from ${JSON.stringify(path.join(root, 'scripts/pdf-ua-fixups.mjs'))};
+        const out = {};
+        // A hex string just before the end of a property dictionary.
+        out.hexDict = markUntaggedAsArtifact('/Span <</ActualText <FEFF0041>>> BDC BT (A) Tj ET EMC 0 0 1 1 re f');
+        for (const [key, src] of Object.entries({ stray: 'BT (A) Tj ) ET', unterminated: 'BT <0041 Tj ET' })) {
+            try { markUntaggedAsArtifact(src); out[key] = 'no error'; } catch (e) { out[key] = 'error'; }
+        }
+        console.log(JSON.stringify(out));
+    `;
+    const run = spawnSync(process.execPath, ['--input-type=module', '-e', script], { timeout: 10_000, encoding: 'utf8' });
+    expect(run.error, 'the tokenizer did not finish within 10 seconds').toBeUndefined();
+    const out = JSON.parse(run.stdout);
+    expect(out.hexDict.wrapped).toBe(1); // only the trailing fill
+    expect(out.hexDict.content).toContain('/Span <</ActualText <FEFF0041>>> BDC');
+    expect(out.stray).toBe('error');
+    expect(out.unterminated).toBe('error');
 });
 
 test('the syllabus PDF bookmarks have readable titles', async () => {

@@ -1,0 +1,21 @@
+{
+  // Type-checks the Playwright accessibility suite (tests/a11y) and its config.
+  // Kept out of tsconfig.json's references so the app build is unchanged; CI
+  // runs `npm run typecheck:tests`.
+  "compilerOptions": {
+    "target": "ES2023",
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "types": ["node"],
+    "allowJs": true,
+    "checkJs": false,
+    "skipLibCheck": true,
+    "noEmit": true,
+    "strict": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "noFallthroughCasesInSwitch": true
+  },
+  "include": ["tests/**/*.ts", "playwright.config.ts"]
+}

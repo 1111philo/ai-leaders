@@ -115,6 +115,9 @@ const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
             const bar = navBarRef.current;
             if (!el || !bar || el === document.body || el.closest('nav')) return;
             if (getComputedStyle(el).position === 'fixed') return; // e.g. the skip link
+            // Keyboard focus only: nudging on a mouse click would move the target
+            // from under the pointer and swallow the click.
+            if (!el.matches(':focus-visible')) return;
             const navBottom = bar.getBoundingClientRect().bottom;
             const rect = el.getBoundingClientRect();
             if (rect.height === 0 || rect.top >= navBottom) return;
@@ -159,7 +162,9 @@ const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
         if (!pathChanged && !location.hash) return;
 
         if (location.hash) {
-            const id = decodeURIComponent(location.hash.substring(1));
+            // A malformed escape (e.g. "#100%") must not crash the page.
+            let id = location.hash.substring(1);
+            try { id = decodeURIComponent(id); } catch { /* use the raw fragment */ }
             // Wait a tick for the destination page to render.
             const timer = setTimeout(() => {
                 const el = document.getElementById(id);

@@ -110,13 +110,19 @@ const WaitlistForm: React.FC = () => {
             .catch(() => setStatus('unavailable'));
     }, []);
 
-    const clearFieldError = (id: string) =>
-        setFieldErrors(prev => {
-            if (!prev[id]) return prev;
-            const next = { ...prev };
-            delete next[id];
-            return next;
-        });
+    // Set while the error banner is the "Please fix…" validation summary, so it
+    // can be removed once every marked field is fixed (WCAG 3.3.1).
+    const isValidationSummary = useRef(false);
+    const clearFieldError = (id: string) => {
+        if (!fieldErrors[id]) return;
+        const next = { ...fieldErrors };
+        delete next[id];
+        setFieldErrors(next);
+        if (Object.keys(next).length === 0 && isValidationSummary.current) {
+            setError('');
+            isValidationSummary.current = false;
+        }
+    };
 
     // Errors in on-screen order, so focus lands on the first one.
     const validate = (): Record<string, string> => {
@@ -151,12 +157,14 @@ const WaitlistForm: React.FC = () => {
         const invalidIds = Object.keys(errors);
         if (invalidIds.length) {
             setError(invalidIds.length === 1 ? 'Please fix the field marked below.' : `Please fix the ${invalidIds.length} fields marked below.`);
+            isValidationSummary.current = true;
             document.getElementById(invalidIds[0])?.focus();
             return;
         }
 
         setSubmitting(true);
         setError('');
+        isValidationSummary.current = false;
         try {
             const customFields: Record<string, string> = {};
             Object.entries(fieldValues).forEach(([id, value]) => {

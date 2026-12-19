@@ -10,7 +10,8 @@
     "preview": "vite preview",
     "build:a11y": "vite build --outDir dist-a11y --emptyOutDir",
     "build:syllabus-pdf": "node scripts/build-syllabus-pdf.mjs",
-    "test:a11y": "playwright test"
+    "test:a11y": "playwright test",
+    "typecheck:tests": "tsc -p tsconfig.tests.json"
   },
   "dependencies": {
     "@google/generative-ai": "^0.24.1",

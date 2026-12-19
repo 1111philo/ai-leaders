@@ -96,6 +96,7 @@ const InquiryForm: React.FC<InquiryFormProps> = ({
     const [submitted, setSubmitted] = useState(false);
     const [errors, setErrors] = useState<Record<string, string>>({});
     const [formError, setFormError] = useState('');
+    const isValidationSummary = useRef(false);
     const [values, setValues] = useState<Record<string, string>>(() =>
         Object.fromEntries(fields.map((f) => [f.id, ''])));
 
@@ -103,11 +104,16 @@ const InquiryForm: React.FC<InquiryFormProps> = ({
         const { id, value } = e.target;
         setValues((prev) => ({ ...prev, [id]: value }));
         if (errors[id]) {
-            setErrors((prev) => {
-                const next = { ...prev };
-                delete next[id];
-                return next;
-            });
+            const next = { ...errors };
+            delete next[id];
+            setErrors(next);
+            // Once every marked field is fixed, the "Please fix…" summary is no
+            // longer true, so remove it (WCAG 3.3.1).
+            if (Object.keys(next).length === 0 && isValidationSummary.current) {
+                setFormError('');
+        isValidationSummary.current = false;
+                isValidationSummary.current = false;
+            }
         }
     };
 
@@ -131,6 +137,7 @@ const InquiryForm: React.FC<InquiryFormProps> = ({
         const invalidIds = Object.keys(newErrors);
         if (invalidIds.length > 0) {
             setFormError(invalidIds.length === 1 ? 'Please fix the field marked below.' : `Please fix the ${invalidIds.length} fields marked below.`);
+            isValidationSummary.current = true;
             document.getElementById(invalidIds[0])?.focus();
             return;
         }

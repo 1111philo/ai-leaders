@@ -147,8 +147,15 @@ test('a submenu opened by hovering closes with Escape without moving the pointer
     await expect(toggle).toHaveAttribute('aria-expanded', 'false');
 });
 
-test('focused controls are not hidden behind the fixed nav', async ({ page }) => {
-    for (const path of ['/', '/partners', '/universities', '/report']) {
+const FOCUS_UNDER_NAV_CASES = [
+    { name: 'at desktop size with motion', viewport: null, paths: ['/', '/partners', '/universities', '/report'] },
+    // 1.4.10 sizes: a 320 x 256 viewport is a 1280 x 1024 screen at 400% zoom.
+    { name: 'at 320 x 256 CSS pixels', viewport: { width: 320, height: 256 }, paths: ['/', '/partners', '/report'] },
+];
+
+for (const c of FOCUS_UNDER_NAV_CASES) test(`focused controls are not hidden behind the fixed nav ${c.name}`, async ({ page }) => {
+    if (c.viewport) await page.setViewportSize(c.viewport);
+    for (const path of c.paths) {
         await page.goto(path);
         await settle(page);
         await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
@@ -156,6 +163,17 @@ test('focused controls are not hidden behind the fixed nav', async ({ page }) =>
         // nav used to cover the focused control.
         for (let i = 0; i < 40; i++) {
             await page.keyboard.press('Shift+Tab');
+            // Judge the settled position: smooth scrolling is on in this pass.
+            await page.evaluate(() => new Promise<void>((resolve) => {
+                let last = -1, still = 0;
+                const tick = () => {
+                    if (window.scrollY === last && ++still >= 3) return resolve();
+                    if (window.scrollY !== last) still = 0;
+                    last = window.scrollY;
+                    requestAnimationFrame(tick);
+                };
+                requestAnimationFrame(tick);
+            }));
             const hidden = await page.evaluate(() => {
                 const el = document.activeElement as HTMLElement | null;
                 if (!el || el === document.body || el.closest('nav') || getComputedStyle(el).position === 'fixed') return null;

@@ -96,7 +96,9 @@ export { expect };
 
 /** Runs axe-core with the WCAG 2.0/2.1 A and AA rules and returns the violations, summarized. */
 export async function axeViolations(page: Page, include?: string) {
-    let builder = new AxeBuilder({ page }).withTags(WCAG21_AA_TAGS);
+    // @axe-core/playwright is typed against its own playwright-core release; the
+    // Page API it uses is the same, so bridge the nominal type difference.
+    let builder = new AxeBuilder({ page: page as unknown as ConstructorParameters<typeof AxeBuilder>[0]['page'] }).withTags(WCAG21_AA_TAGS);
     if (include) builder = builder.include(include);
     const results = await builder.analyze();
     return results.violations.map((v) => ({

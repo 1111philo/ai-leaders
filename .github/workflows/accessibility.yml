@@ -28,6 +28,8 @@ jobs:
         run: npx playwright install --with-deps chromium
       - name: Type-check
         run: npx tsc -b
+      - name: Type-check the accessibility tests
+        run: npm run typecheck:tests
       - name: Run accessibility tests
         run: npm run test:a11y
       - name: Upload report on failure
@@ -37,3 +39,26 @@ jobs:
           name: playwright-report
           path: playwright-report
           retention-days: 14
+
+  # PDF/UA-1 check of the syllabus PDF with veraPDF, the reference open-source
+  # validator. Machine checks cover only part of PDF/UA: reading order, alt text
+  # quality and tag semantics still need a person with a screen reader.
+  pdf-ua:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+          cache: maven
+          cache-dependency-path: tests/verapdf/pom.xml
+      - name: Fetch veraPDF
+        run: mvn -q -f tests/verapdf/pom.xml dependency:copy-dependencies -DoutputDirectory=lib
+      - name: Validate the syllabus PDF against PDF/UA-1
+        run: |
+          java -cp 'tests/verapdf/lib/*' org.verapdf.apps.GreenfieldCliWrapper --flavour ua1 --format text public/ai-leaders-cohort-2-syllabus.pdf | tee verapdf.txt
+          grep -q '^PASS ' verapdf.txt

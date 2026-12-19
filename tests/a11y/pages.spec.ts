@@ -66,7 +66,7 @@ for (const route of ROUTES) {
                     range.selectNodeContents(node);
                     const r = range.getBoundingClientRect();
                     if (r.width === 0) continue;
-                    let box = { left: 0, right: doc.clientWidth };
+                    let box = { left: 0, right: doc.clientWidth, top: -Infinity, bottom: Infinity };
                     let exempt = false;
                     for (let a: HTMLElement | null = el; a && a !== document.body; a = a.parentElement) {
                         const cs = getComputedStyle(a);
@@ -75,10 +75,13 @@ for (const route of ROUTES) {
                         if (cs.clip !== 'auto' || cs.clipPath !== 'none' || ar.width <= 1) { exempt = true; break; }
                         // Inside a scroll container (e.g. a data table): reachable by
                         // scrolling, and two-dimensional tables are exempt from 1.4.10.
-                        if (cs.overflowX === 'auto' || cs.overflowX === 'scroll') { exempt = true; break; }
-                        if (cs.overflowX !== 'visible') box = { left: Math.max(box.left, ar.left), right: Math.min(box.right, ar.right) };
+                        if (cs.overflowX === 'auto' || cs.overflowX === 'scroll' || cs.overflowY === 'auto' || cs.overflowY === 'scroll') { exempt = true; break; }
+                        if (cs.overflowX !== 'visible') box = { ...box, left: Math.max(box.left, ar.left), right: Math.min(box.right, ar.right) };
+                        // Vertical clipping too: a fixed-height box that hides overflow
+                        // cuts off the extra lines the spacing overrides create.
+                        if (cs.overflowY !== 'visible') box = { ...box, top: Math.max(box.top, ar.top), bottom: Math.min(box.bottom, ar.bottom) };
                     }
-                    if (!exempt && (r.right > box.right + 1 || r.left < box.left - 1)) found.push(`"${node.textContent.trim().slice(0, 40)}" (${el.tagName.toLowerCase()}) is cut off`);
+                    if (!exempt && (r.right > box.right + 1 || r.left < box.left - 1 || r.bottom > box.bottom + 1 || r.top < box.top - 1)) found.push(`"${node.textContent.trim().slice(0, 40)}" (${el.tagName.toLowerCase()}) is cut off`);
                 }
                 return found;
             });

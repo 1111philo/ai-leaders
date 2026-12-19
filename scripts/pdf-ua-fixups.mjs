@@ -49,6 +49,11 @@ function tokenize(src) {
             for (; i < n; i++) {
                 if (src[i] === '<' && src[i + 1] === '<') { depth++; i++; }
                 else if (src[i] === '>' && src[i + 1] === '>') { depth--; i++; if (depth === 0) { i++; break; } }
+                else if (src[i] === '<') { // hex string: its '>' must not end the dictionary
+                    const end = src.indexOf('>', i);
+                    if (end < 0) throw new Error('Unterminated hex string in content stream.');
+                    i = end;
+                }
                 else if (src[i] === '(') { // skip strings inside dictionaries
                     let d = 0;
                     for (; i < n; i++) {
@@ -60,7 +65,9 @@ function tokenize(src) {
             }
             operands.push(src.slice(start, i));
         } else if (c === '<') {
-            i = src.indexOf('>', i) + 1;
+            const end = src.indexOf('>', i);
+            if (end < 0) throw new Error('Unterminated hex string in content stream.');
+            i = end + 1;
             operands.push(src.slice(start, i));
         } else if (c === '[') {
             let depth = 0;
@@ -86,6 +93,8 @@ function tokenize(src) {
         } else {
             while (i < n && !isWs(src[i]) && !isDelim(src[i])) i++;
             const word = src.slice(start, i);
+            // A stray ')', '>', ']', '{' or '}' would otherwise never be consumed.
+            if (word === '') throw new Error(`Unexpected '${c}' in content stream at offset ${i}.`);
             if (/^[+-]?(\d+\.?\d*|\.\d+)$/.test(word) || word === 'true' || word === 'false' || word === 'null') {
                 operands.push(word);
             } else {

@@ -59,6 +59,19 @@ for (const form of INQUIRY_FORMS) {
             expect(await axeViolations(page, '#connect')).toEqual([]);
         });
 
+        test('the error summary goes away once every marked field is fixed', async ({ page }) => {
+            await page.goto(`${form.path}#connect`);
+            await settle(page);
+            await page.getByRole('button', { name: form.submit }).click();
+            await expect(page.getByText(/Please fix the \d+ fields marked below/)).toBeVisible();
+            for (const field of form.fields.slice(0, -1)) await page.getByLabel(field.label).fill(field.value);
+            await expect(page.getByText(/Please fix the/)).toBeVisible(); // one field still marked
+            const last = form.fields[form.fields.length - 1];
+            await page.getByLabel(last.label).fill(last.value);
+            await expect(page.getByText(/Please fix the/)).toHaveCount(0);
+            await expect(page.locator('#connect [aria-invalid="true"]')).toHaveCount(0);
+        });
+
         test('an invalid email is explained', async ({ page }) => {
             await page.goto(`${form.path}#connect`);
             await settle(page);
@@ -88,6 +101,20 @@ test.describe('home waitlist form', () => {
         await expect(page.getByRole('alert')).toContainText('Please fix the');
         await expect(page.locator('#waitlist-name')).toBeFocused();
         await expect(page.locator('#waitlist-name')).toHaveAttribute('aria-describedby', 'waitlist-name-error');
+    });
+
+    test('the error summary goes away once every marked field is fixed', async ({ page }) => {
+        await page.goto('/#apply');
+        await settle(page);
+        await page.getByRole('button', { name: 'Register', exact: true }).click();
+        await expect(page.getByText(/Please fix the/)).toBeVisible();
+        await page.locator('#waitlist-name').fill('Ada Lovelace');
+        await page.locator('#waitlist-email').fill('ada@example.com');
+        await page.locator('#waitlist-group').selectOption({ index: 1 });
+        await page.locator('#waitlist-phone').fill('(312) 555-0123');
+        await page.locator('#waitlist-status').selectOption('Graduate');
+        await expect(page.locator('#apply [aria-invalid="true"]')).toHaveCount(0);
+        await expect(page.getByText(/Please fix the/)).toHaveCount(0);
     });
 
     test('inputs identify their purpose with autocomplete', async ({ page }) => {
