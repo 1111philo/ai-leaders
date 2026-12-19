@@ -177,7 +177,47 @@ Notes on the spot checks in the request:
 `npm run typecheck:tests` pass. veraPDF 1.28.2 reports PASS for the syllabus PDF on PDF/UA-1. `npm run lint` reports 2 errors that already existed at baseline, both outside this change
 (`Layout.tsx` setState inside an effect, and `services/ai.ts` `any`).
 
-<!-- AUDIT-RESULTS -->
+### Independent verification
+
+Separate agents ran each method on their own and wrote their own scripts. They did not use this
+branch's test suite as evidence. Each method's findings then went to an adversarial
+verifier, which tried to reproduce and refute them, and a completeness critic reviewed the whole
+run. All of this ran in Chromium against local builds with stubbed services.
+
+**Baseline audit (f50cc8c).** Five of the six planned methods finished: axe and automation,
+keyboard and focus, reflow and visual, semantics, and code review by success criterion. The
+documents method, the adversarial verifiers and the critic did not run, because a usage limit
+stopped the run. Every finding from the five methods was reproduced or examined by hand before
+being fixed. This is how the "New" rows in the changes table were found.
+
+**Post-fix verification, round 1 (build aadd8c6).** Five methods, each with an adversarial verifier, and a critic.
+
+| Method | Fixes confirmed working | Problems confirmed | Of those, caused by this branch |
+| --- | --- | --- | --- |
+| Keyboard and focus | 13 | 2 | 1 (hero CTA focus ring) |
+| Visual, reflow, motion | 12 | 4, plus 1 unclear | 1 (same hero CTA) |
+| Semantics and screen-reader proxy | 21 | 3 (1 more refuted) | 0 |
+| Code review of the diff | 12 | 8 | 8 (a hash-decoding crash, clicks lost under the nav, a tokenizer hang, a stale error summary, and 4 test and CI gaps) |
+| Static page and PDF | 15 | 5 | 0 |
+
+Every confirmed problem has since been fixed and covered by a regression test, in commits
+5222e36, 14d2a44, 3b2a98e, 6fcd4f8, f78e362 and 9d50a46. That includes the two WCAG 2.2-only
+items (the quiz retake keeps your answers, and nav targets no longer overlap). The pre-existing problems it surfaced were:
+- the syllabus modules had no heading or list structure;
+- the mobile menu's same-page links didn't scroll;
+- the sticky tutor input was out of view on short screens;
+- the syllabus fade, the orientation copy fallbacks and the dark-mode placeholder.
+
+The refuted item, the mobile menu's `aria-controls` pointing at a missing element, is not a
+failure, but it was tidied anyway. The critic's gap check added these, all now fixed:
+- the active submenu section was shown by colour only;
+- carousel slide changes made by the user while it was held by focus weren't announced;
+- tutor replies would show raw markdown.
+
+It also flagged untested areas, which are listed under manual review below.
+
+<!-- FINAL-VERIFICATION -->
+
 
 ## Changes made
 
@@ -218,6 +258,7 @@ Each change is listed against the December 18 review item (R1–R9) or as **new*
 | New: orientation follow-ups (4.1.3, 3.3.2, 1.4.3) | The channel-copy fallback really selects the name it says it selected. The email copy button's label comes back after a failed copy. The name field shows "(required)" and is kept on quiz retake. The dark-mode placeholder meets 4.5:1. | `public/orientation/index.html` |
 | New: smaller follow-ups (4.1.2, 4.1.3, 2.4.7, 2.5.8 advisory) | `aria-controls` is set only while the mobile menu exists. After passing an assessment, screen-reader users hear what to do next. The tutor status pulses only while loading. The collapsed syllabus can scroll its last line clear of the fade. Desktop nav targets no longer overlap at tablet widths. | `Layout.tsx`, `LessonAssessment.tsx`, `LessonChat.tsx`, `Report.css` |
 | New: code-review follow-ups (3.3.1, robustness) | The "Please fix…" summary goes away once every marked field is fixed. A malformed URL fragment no longer crashes the page. The scroll-clear-of-the-nav nudge runs for keyboard focus only, so it cannot move a target out from under a mouse click. The PDF post-processor's tokenizer no longer hangs on unusual content streams. | `InquiryForm.tsx`, `WaitlistForm.tsx`, `Layout.tsx`, `scripts/pdf-ua-fixups.mjs` |
+| New: completeness follow-ups (1.4.1, 4.1.3) | Submenus mark the section in view with `aria-current="location"` plus weight and a bar, not just colour. Report carousel slides that the person changes are announced through a status region; autoplay is not announced. AI tutor replies render as markdown. | `Layout.tsx`, `Report.tsx`, `report.html`, `LessonChat.tsx` |
 | Tooling | Playwright and axe regression suite (`tests/a11y`, type-checked with `tsconfig.tests.json`), CI workflow with a veraPDF job, `build:a11y` and `build:syllabus-pdf` scripts, lint fixes in touched files. | `playwright.config.ts`, `.github/workflows/accessibility.yml`, `package.json` |
 
 ## Remaining issues
@@ -227,7 +268,7 @@ verification; each needs a decision, a content change or a check we couldn't do 
 
 | Issue | Why it is open | Suggested next step |
 | --- | --- | --- |
-| `/lessons` and the 21 lesson pages are live but nothing links to them | Product decision (the December 18 review noted this). It also bears on 2.4.5 Multiple Ways, if they count as part of the site. | Link them from the navigation, or unpublish them. |
+| `/lessons` and the 21 lesson pages are live but nothing links to them; `/report` is linked only from the banner on `/partners` and `/universities` | Product decision (the December 18 review noted the lessons). A crawl of every visible link found no route into the curriculum from the main pages, and there is no sitemap or search. This bears on 2.4.5 Multiple Ways, if these pages count as part of the same set. | Link them from the navigation, or unpublish them. |
 | `/orientation/` is not linked from the site | Reached from emails or links shared elsewhere. 2.4.5 judgement. | Confirm the intended entry points. |
 | Untagged PDF text has no space where a line wraps (for example "participantsin") | Chromium emits no space glyph at soft line breaks. `pdftotext` and most readers infer the space; some screen readers may not. | Check with Acrobat and NVDA/JAWS, or have the PDF remediated by a specialist if it matters. |
 | Report carousel: when paused, a slide change may not be announced | The live region changes visibility rather than content. Behaviour differs between screen readers. | Screen-reader test. Consider announcing "Slide n of 6" in the live region. |
@@ -241,6 +282,9 @@ verification; each needs a decision, a content change or a check we couldn't do 
 | Back/forward navigation keeps focus where the browser leaves it | By design: on back/forward we let the browser restore the scroll position and move focus to the `h1`, which can be out of view. | Screen-reader and keyboard test; decide whether to keep the scroll position or the heading in view. |
 | Orientation "eyebrow" labels above headings (for example "Stop 2") are separate text, not part of the heading | Not a failure; screen readers hear them just before the heading. | Content decision; screen-reader test. |
 | Orientation copy buttons briefly change their visible label to "Copied" | While the label shows "Copied", the accessible name still starts with "Copy" (2.5.3). It lasts about 2 seconds (4 seconds after a failed copy), and a status message announces the result. | Speech-input test. |
+| Orientation completion relies on a screenshot of the pass "ticket" uploaded to plato | People who are blind or have low vision, or who use switch access, may not be able to take or check a screenshot, and there is no text alternative to copy. This is a process question rather than a single success criterion. | Offer a copyable completion code or a direct submit; test the upload step in plato. |
+| reCAPTCHA v3 rejection | With v3 there is no challenge: a person scored as a bot sees the error message, which offers the email address as the alternative. Not tested with the real service. | Test with the real service; keep the email alternative. |
+| `/orientation/` has no skip link | It has `header`, `main` and `nav` landmarks and one page of content, so 2.4.1 is probably met by landmarks and headings. | Screen-reader check; add a skip link if the header grows. |
 | Deep links (for example `/partners`) return HTTP status 404 on GitHub Pages | The deploy copies `index.html` to `404.html`, so the app renders correctly but with a 404 status. Not a WCAG issue; it affects link checkers, search engines and some monitoring tools. | Consider a host that supports SPA rewrites, or prerendered routes. |
 | 2 lint errors | They predate this branch and sit in code this branch doesn't change for accessibility (`Layout.tsx` setState in an effect, `services/ai.ts` `any`). | Separate clean-up. |
 
@@ -270,6 +314,24 @@ Automated checks and scripted browser checks cannot settle these. Plan for each 
    compliance date, are for counsel.
 9. **Speech input** (Dragon, Voice Control) on the orientation stepper and the graduation and finalist cards.
    Accessible names now begin with the visible text, but speech users haven't tried them.
+10. **Content checks no automated method covered:**
+    - 1.3.3 sensory instructions;
+    - 1.4.5 text in images (the plato screenshot);
+    - 2.4.6 whether headings and labels are descriptive ("Step 1: …", "Open the form");
+    - 3.1.2 language of parts in the lessons and report;
+    - 1.2.x, if any lesson links to media the organisation provides.
+11. **Flash analysis (2.3.1).** Run PEAT or Harding on recordings of the banner sweep and the orientation animations.
+    By inspection nothing flashes, but this wasn't measured.
+12. **Changes of context (3.2.1, 3.2.2).** Arrow through the waitlist selects and the orientation radio groups with
+    each screen reader, and confirm that neither focus nor the page changes.
+13. **Real services and real content.**
+    - Real AI tutor replies: length, headings and verbosity in the `role="log"`.
+    - The real plato user-fields configuration, which may send field types the stub doesn't.
+    - The assessment's failure messages.
+    - The confirmation emails the forms send.
+14. **Measurement caveats.** Contrast, reflow and text-spacing results were measured with the web fonts
+    stubbed (fallback fonts). Values close to a threshold should be rechecked with Figtree, Bricolage and
+    JetBrains Mono loaded.
 
 
 ## How to rerun the checks
