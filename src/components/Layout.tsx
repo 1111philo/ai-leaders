@@ -248,7 +248,7 @@ const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
                     if (isMobileMenuOpen && next && !e.currentTarget.contains(next)) setIsMobileMenuOpen(false);
                 }}
                 className={`fixed w-full z-50 transition-all duration-300 ${isScrolled ? 'bg-black/80 backdrop-blur-md border-b border-white/30' : 'bg-transparent'}`}>
-                <div ref={navBarRef} className="container mx-auto px-4 md:px-6 py-4 flex justify-between items-center">
+                <div ref={navBarRef} className="container mx-auto px-4 md:px-6 py-4 flex justify-between items-center gap-4">
                     <Link to="/" className="text-xl md:text-2xl font-bold tracking-tighter cursor-pointer" onClick={() => window.scrollTo({ top: 0, behavior: scrollBehavior() })}>AI LEADERS</Link>
                     <ul className="hidden md:flex space-x-8 text-sm font-medium list-none m-0 p-0">
                         {primaryNav.map((item) => (
@@ -286,7 +286,7 @@ const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
                                     aria-expanded={openMenu === item.path}
                                     aria-label={`${item.name} sections`}
                                     onClick={() => setOpenMenu(openMenu === item.path ? null : item.path)}
-                                    className="p-1.5 -m-1.5 text-zinc-300 hover:text-white transition-colors rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-white"
+                                    className="p-1.5 -my-1.5 text-zinc-300 hover:text-white transition-colors rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-white"
                                 >
                                     <svg
                                         className={`w-3 h-3 transition-transform duration-200 ${openMenu === item.path ? 'rotate-180' : ''}`}
@@ -330,7 +330,7 @@ const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
                             href="https://join.slack.com/t/1111philo/shared_invite/zt-2gmnevnx3-qR6119iBjUFxS4BgP8wXzA"
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="block p-0.5 -m-0.5 rounded text-zinc-300 hover:text-white transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-white"
+                            className="block p-0.5 -my-0.5 rounded text-zinc-300 hover:text-white transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-white"
                             aria-label="Slack channel (opens in a new tab)"
                         >
                             <SlackIcon className="w-5 h-5" />
@@ -339,7 +339,7 @@ const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
                             href="https://github.com/1111philo/plato"
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="block p-0.5 -m-0.5 rounded text-zinc-300 hover:text-white transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-white"
+                            className="block p-0.5 -my-0.5 rounded text-zinc-300 hover:text-white transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-white"
                             aria-label="GitHub repository (opens in a new tab)"
                         >
                             <svg viewBox="0 0 24 24" fill="currentColor" className="w-5 h-5" aria-hidden="true">

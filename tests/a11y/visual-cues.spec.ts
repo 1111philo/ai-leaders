@@ -90,3 +90,30 @@ test('orientation form field borders meet 3:1', async ({ page }) => {
         expect(ratio, scheme).toBeGreaterThanOrEqual(3);
     }
 });
+
+test('desktop nav controls do not overlap at tablet widths (WCAG 2.2 target spacing, advisory)', async ({ page }) => {
+    for (const width of [768, 800, 900, 1024]) {
+        await page.setViewportSize({ width, height: 800 });
+        await page.goto('/');
+        await settle(page);
+        const overlaps = await page.evaluate(() => {
+            const els = [...document.querySelectorAll<HTMLElement>('nav a, nav button')].filter((el) => el.offsetParent && el.getBoundingClientRect().width > 0 && !el.closest('#mobile-menu') && !el.classList.contains('sr-only'));
+            const out: string[] = [];
+            for (let i = 0; i < els.length; i++) for (let j = i + 1; j < els.length; j++) {
+                const a = els[i].getBoundingClientRect(), b = els[j].getBoundingClientRect();
+                if (a.left < b.right - 0.5 && b.left < a.right - 0.5 && a.top < b.bottom - 0.5 && b.top < a.bottom - 0.5)
+                    out.push(`${els[i].textContent?.trim() || els[i].getAttribute('aria-label')} × ${els[j].textContent?.trim() || els[j].getAttribute('aria-label')}`);
+            }
+            return out;
+        });
+        expect(overlaps, `width ${width}`).toEqual([]);
+        expect(await page.evaluate(() => document.scrollingElement!.scrollWidth <= innerWidth), `width ${width} scrolls sideways`).toBe(true);
+    }
+});
+
+test('neutral chart segments have a visible 3:1 boundary', async ({ page }) => {
+    await page.goto('/report');
+    await settle(page);
+    const shadows = await page.locator('.report .stack div').evaluateAll((els) => els.map((el) => getComputedStyle(el).boxShadow));
+    for (const s of shadows) expect(s).toContain('inset');
+});

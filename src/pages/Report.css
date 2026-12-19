@@ -117,6 +117,10 @@
 .report .stack div{display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:600;min-width:0;white-space:nowrap;overflow:hidden}
 .report .legend{display:flex;flex-wrap:wrap;gap:8px 18px;margin-top:10px;font-size:13px;color:var(--muted)}
 .report .legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+/* Segment and swatch outlines give every chart part a 3:1 boundary, so the
+   dark "neutral" fills are still visible (WCAG 1.4.11). */
+.report .stack div{box-shadow:inset 0 0 0 1px rgba(255,255,255,.5)}
+.report .legend i{box-shadow:inset 0 0 0 1px rgba(255,255,255,.5)}
 .report .aff{display:grid;gap:12px}
 .report .aff-row{display:grid;grid-template-columns:110px 1fr 56px;gap:12px;align-items:center;font-size:14px}
 .report .aff-row .lbl{color:var(--muted)}
@@ -192,6 +196,8 @@
 .report .viewer-body{max-height:760px;overflow:auto;overscroll-behavior:contain;scrollbar-color:rgba(255,255,255,.25) transparent}
 .report .viewer.open .viewer-body{max-height:none}
 .report .viewer-fade{position:relative}
+/* Room at the end so the last line can scroll clear of the fade (WCAG 1.4.3). */
+.report .viewer:not(.open) .viewer-body{padding-bottom:56px}
 .report .viewer:not(.open) .viewer-fade::after{content:"";position:absolute;left:0;right:0;bottom:0;height:56px;background:linear-gradient(transparent,#05050a);pointer-events:none}
 .report .syl{padding:40px 44px 44px;max-width:860px;margin:0 auto}
 @media (max-width:600px){.report .syl{padding:28px 18px 32px}}

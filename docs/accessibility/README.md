@@ -213,7 +213,53 @@ Each change is listed against the December 18 review item (R1–R9) or as **new*
 | New, advisory: targets (2.5.8) | Submenu toggles and the Slack and GitHub icons are at least 24 px. The Slack icon no longer fades to dark purple on hover. | `Layout.tsx` |
 | Tooling | Playwright and axe regression suite (`tests/a11y`), CI workflow, `build:a11y` and `build:syllabus-pdf` scripts, lint fixes in touched files. | `playwright.config.ts`, `.github/workflows/accessibility.yml`, `package.json` |
 
-<!-- REMAINING -->
+## Remaining issues
+
+These are known and not fixed in this branch. None of them came up as a confirmed WCAG 2.1 AA failure in the post-fix
+verification; each needs a decision, a content change or a check we couldn't do here.
+
+| Issue | Why it is open | Suggested next step |
+| --- | --- | --- |
+| `/lessons` and the 21 lesson pages are live but nothing links to them | Product decision (the December 18 review noted this). It also bears on 2.4.5 Multiple Ways, if they count as part of the site. | Link them from the navigation, or unpublish them. |
+| `/orientation/` is not linked from the site | Reached from emails or links shared elsewhere. 2.4.5 judgement. | Confirm the intended entry points. |
+| Untagged PDF text has no space where a line wraps (for example "participantsin") | Chromium emits no space glyph at soft line breaks. `pdftotext` and most readers infer the space; some screen readers may not. | Check with Acrobat and NVDA/JAWS, or have the PDF remediated by a specialist if it matters. |
+| Report carousel: when paused, a slide change may not be announced | The live region changes visibility rather than content. Behaviour differs between screen readers. | Screen-reader test. Consider announcing "Slide n of 6" in the live region. |
+| Labels styled as uppercase (`NAME`, `GET STARTED`) | Chromium exposes the transformed text. Some screen readers spell all-caps words out letter by letter. | Screen-reader test. |
+| Waitlist "closed" and "unavailable" messages are not announced | They replace a loading message on page load, without user action. Arguably not a 4.1.3 status message. | Screen-reader test, then decide. |
+| Home hero tagline "Connect to Living-Wage Careers." is an `h2` with no section under it | Best practice, not a failure. | Content and design decision. |
+| Fixed nav takes about a third of the screen at 400% zoom | Not a 1.4.10 failure (no content lost) but tiring at high zoom. | Low-vision user test; consider a nav that hides when you scroll. |
+| Orientation hero says "five stops" while the stepper has six | Content accuracy | Content owner to fix the wording. |
+| AI tutor chat has a fixed 600 px height | With text-only enlargement to 200% the message area gets small. Page zoom reflows correctly. | Optional: use a viewport-relative height. |
+| Deep links (for example `/partners`) return HTTP status 404 on GitHub Pages | The deploy copies `index.html` to `404.html`, so the app renders correctly but with a 404 status. Not a WCAG issue; it affects link checkers, search engines and some monitoring tools. | Consider a host that supports SPA rewrites, or prerendered routes. |
+| 2 lint errors | They predate this branch and sit in code this branch doesn't change for accessibility (`Layout.tsx` setState in an effect, `services/ai.ts` `any`). | Separate clean-up. |
+
+## What still needs manual or specialist review
+
+Automated checks and scripted browser checks cannot settle these. Plan for each before any conformance claim:
+
+1. **Screen readers.** NVDA + Firefox/Chrome and JAWS + Chrome on Windows, VoiceOver + Safari on macOS and iOS,
+   TalkBack + Chrome on Android. Priorities: route-change announcements, form error and success
+   announcements, the waitlist states, the lesson chat log and assessment, the report carousel, the
+   orientation stepper and quiz, and the syllabus PDF in Acrobat.
+2. **Full manual keyboard pass in Firefox and Safari.** Our keyboard walks ran in Chromium only. Safari's
+   default of skipping links on Tab, and Firefox's focus behaviour after content is removed, can differ.
+3. **Real zoom and reflow.** Browser zoom at 200% and 400% on a 1280 px window, OS text-size settings,
+   and real phones in portrait and landscape. We used a 320x256 viewport and CSS zoom as proxies.
+4. **Windows High Contrast / forced colours** on a real Windows machine. We used Chromium's emulation.
+5. **Image and content review.** Whether the alt text and text alternatives are accurate: report charts
+   (`role="img"` labels), the plato screenshot, partner logos. Whether the 34 portfolio screenshots should
+   stay decorative. Plain-language review of lessons and the report.
+6. **PDF.** Open in Adobe Acrobat (Accessibility Checker and Reading Order) and in PAC 2024. Check the
+   reading order, the word spacing at line breaks and the figure alt text with a screen reader. veraPDF's machine checks
+   pass, but they can't judge whether the reading experience works.
+7. **Third-party services.** reCAPTCHA v3 (including what happens when it blocks a person), the plato.courses
+   waitlist and login, Slack invite, GitHub, Microsoft Forms, and the 34 external portfolio sites. These
+   are outside this repository. Ask vendors for accessibility conformance reports (ACRs/VPATs) where relevant.
+8. **Legal applicability and dates.** Whether and how Title II applies to AI Leaders, and the exact
+   compliance date, are for counsel.
+9. **Speech input** (Dragon, Voice Control) on the orientation stepper and the graduation and finalist cards.
+   Accessible names now begin with the visible text, but speech users haven't tried them.
+
 
 ## How to rerun the checks
 

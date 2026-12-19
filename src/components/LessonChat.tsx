@@ -49,10 +49,10 @@ const LessonChat: React.FC<LessonChatProps> = ({ lessonContext, lessonTitle, mas
     };
 
     return (
-        <section aria-labelledby="ai-tutor-heading" className="bg-zinc-900 border border-white/30 rounded-lg flex flex-col h-[600px] shadow-xl">
+        <section aria-labelledby="ai-tutor-heading" className="bg-zinc-900 border border-white/30 rounded-lg flex flex-col h-[min(600px,calc(100vh-8rem))] min-h-80 shadow-xl">
             <div className="p-4 border-b border-white/30 font-bold bg-zinc-800 rounded-t-lg flex justify-between items-center">
                 <h2 id="ai-tutor-heading" className="text-base font-bold">AI Tutor</h2>
-                <span className="text-xs text-blue-300 animate-pulse motion-reduce:animate-none" role="status">
+                <span className={`text-xs text-blue-300 motion-reduce:animate-none ${isLoading ? 'animate-pulse' : ''}`} role="status">
                     {isLoading ? 'Thinking…' : ''}
                 </span>
             </div>
