@@ -220,3 +220,15 @@ test('hero call-to-action buttons show a focus indicator', async ({ page }) => {
         expect(outline, path).toMatch(/^solid [1-9]/);
     }
 });
+
+test('the mobile menu button only references the menu while it exists', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 700 });
+    await page.goto('/');
+    await settle(page);
+    const open = page.getByRole('button', { name: 'Open menu' });
+    await expect(open).not.toHaveAttribute('aria-controls', /.*/);
+    await open.click();
+    const close = page.getByRole('button', { name: 'Close menu' });
+    await expect(close).toHaveAttribute('aria-controls', 'mobile-menu');
+    await expect(page.locator('#mobile-menu')).toHaveCount(1);
+});

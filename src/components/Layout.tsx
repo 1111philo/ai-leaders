@@ -365,7 +365,7 @@ const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
                             onClick={() => setIsMobileMenuOpen((open) => !open)}
                             aria-label={isMobileMenuOpen ? 'Close menu' : 'Open menu'}
                             aria-expanded={isMobileMenuOpen}
-                            aria-controls="mobile-menu"
+                            aria-controls={isMobileMenuOpen ? 'mobile-menu' : undefined}
                             className="md:hidden p-2 -mr-2 text-zinc-200 hover:text-white rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-white"
                         >
                             <svg className="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} aria-hidden="true">

@@ -132,7 +132,7 @@ const LessonAssessment: React.FC<LessonAssessmentProps> = ({ lessonTitle, lesson
                 <div className="flex-1" role="status">
                     {result && (
                         result.passed ? (
-                            <span className="text-green-300 font-bold">Passed ({result.score}/100)</span>
+                            <span className="text-green-300 font-bold">Passed ({result.score}/100)<span className="sr-only">. Read the feedback below, then enter your email to record your work.</span></span>
                         ) : (
                             <span className="text-red-300 font-bold">Try Again ({result.score}/100)</span>
                         )

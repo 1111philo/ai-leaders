@@ -48,6 +48,7 @@ try {
         // aria-level changes the tags without touching the styling.
         syllabus.querySelector('.syl-title')?.setAttribute('aria-level', '1');
         syllabus.querySelectorAll('.syl h4.sh').forEach((h) => h.setAttribute('aria-level', '2'));
+        syllabus.querySelectorAll('.syl-mod h5').forEach((h) => h.setAttribute('aria-level', '3'));
         // The scrollable viewer is an on-screen widget; drop its region role.
         const body = syllabus.querySelector('#sylBody');
         body?.removeAttribute('role');

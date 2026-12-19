@@ -146,6 +146,7 @@ fieldset.q{margin:0;min-width:0}
 .fb.ok{background:var(--good-soft);color:var(--good)}
 .fb.no{background:var(--bad-soft);color:var(--bad)}
 .namefield{display:grid;gap:6px}
+.namefield .req{font-weight:400;color:var(--muted)}
 .namefield label{font-weight:700}
 .namefield input{font:500 16px var(--f-body);padding:12px 14px;border:1px solid var(--field-line);border-radius:10px;background:var(--surface);color:var(--ink)}
 .err{color:var(--bad);font-size:14.5px;font-weight:600}
@@ -489,7 +490,7 @@ fieldset.q{margin:0;min-width:0}
     <form id="quiz" novalidate>
       <div style="display:grid;gap:14px">
         <div class="namefield">
-          <label for="pname">Your full name</label>
+          <label for="pname">Your full name <span class="req" aria-hidden="true">(required)</span></label>
           <input id="pname" autocomplete="name" placeholder="First and last name" aria-required="true">
         </div>
         <div id="questions" style="display:grid;gap:14px"></div>
@@ -611,7 +612,12 @@ fieldset.q{margin:0;min-width:0}
     btn.addEventListener("click",function(){
       var name=btn.getAttribute("data-chan"), label=btn.textContent;
       function done(t,say){btn.textContent=t;announce(say);setTimeout(function(){btn.textContent=label},1600);}
-      function sel(){var r=document.createRange();r.selectNodeContents(btn);var x=getSelection();x.removeAllRanges();x.addRange(r);done("Selected, press copy","Couldn't copy automatically. The channel name "+name+" is selected; copy it with your keyboard.");}
+      function sel(){
+        // Change the label first: replacing the text afterwards would collapse
+        // the selection, and the announcement would no longer be true (4.1.3).
+        btn.textContent=name;var r=document.createRange();r.selectNodeContents(btn);var x=getSelection();x.removeAllRanges();x.addRange(r);
+        announce("Couldn't copy automatically. The channel name "+name+" is selected; copy it with your keyboard.");
+        setTimeout(function(){btn.textContent=label},4000);}
       try{navigator.clipboard.writeText(name).then(function(){done("Copied","Copied "+name)},sel);}catch(e){sel();}
     });
   });
@@ -705,7 +711,10 @@ fieldset.q{margin:0;min-width:0}
     rh.focus({preventScroll:true});
   });
   document.getElementById("retake").addEventListener("click",function(){
+    // Keep the name and agreement already given; only the answers reset.
+    var keepName=document.getElementById("pname").value, keepAgree=document.getElementById("agree").checked;
     form.reset();
+    document.getElementById("pname").value=keepName; document.getElementById("agree").checked=keepAgree;
     form.querySelectorAll("input").forEach(function(x){x.disabled=false});
     form.querySelectorAll(".opt").forEach(function(l){l.classList.remove("right","wrong")});
     form.querySelectorAll(".fb").forEach(function(f){f.hidden=true});

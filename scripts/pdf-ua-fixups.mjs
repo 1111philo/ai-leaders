@@ -7,13 +7,16 @@
 //    (PDF/UA-1 7.1, test 3; WCAG technique PDF4).
 // 2. Chromium's non-standard Strong and Em structure types are role-mapped to
 //    the standard Span type (PDF/UA-1 7.1, test 5).
-// 3. An XMP metadata stream carrying the title, language and PDF/UA
+// 3. List items whose children are not Lbl/LBody (Chromium puts a heading or
+//    paragraph straight inside LI) get their children wrapped in LBody
+//    (PDF/UA-1 7.2, test 20).
+// 4. An XMP metadata stream carrying the title, language and PDF/UA
 //    identifier is added (PDF/UA-1 7.1, test 8).
 //
 // Only page content streams are rewritten, and only operators that are not
 // already inside marked content, so the tagged text is not touched.
 
-import { PDFDocument, PDFName, PDFArray, PDFDict, PDFRawStream, decodePDFRawStream } from 'pdf-lib';
+import { PDFDocument, PDFName, PDFArray, PDFDict, PDFRef, PDFRawStream, decodePDFRawStream } from 'pdf-lib';
 
 const PATH_START = new Set(['m', 're']);
 const PATH_PAINT = new Set(['f', 'F', 'f*', 'S', 's', 'B', 'B*', 'b', 'b*']);
@@ -150,6 +153,49 @@ function xmp({ title, lang }) {
 <?xpacket end="w"?>`;
 }
 
+/** Wraps non-Lbl/LBody children of every LI structure element in an LBody. */
+export function wrapListItemBodies(doc) {
+    const ctx = doc.context;
+    const S = PDFName.of('S');
+    const K = PDFName.of('K');
+    const P = PDFName.of('P');
+    let wrapped = 0;
+    const visit = (ref, seen = new Set()) => {
+        if (!(ref instanceof PDFRef) || seen.has(ref.toString())) return;
+        seen.add(ref.toString());
+        const node = ctx.lookup(ref);
+        if (!(node instanceof PDFDict)) return;
+        const kids = node.get(K);
+        const list = kids instanceof PDFArray ? kids.asArray() : kids ? [kids] : [];
+        if (node.get(S) === PDFName.of('LI')) {
+            const isPart = (k) => {
+                const d = k instanceof PDFRef ? ctx.lookup(k) : null;
+                return d instanceof PDFDict && [PDFName.of('Lbl'), PDFName.of('LBody')].includes(d.get(S));
+            };
+            const others = list.filter((k) => !isPart(k));
+            if (others.length) {
+                const body = ctx.obj({ Type: 'StructElem', S: 'LBody', P: ref });
+                body.set(K, ctx.obj(others));
+                const pg = node.get(PDFName.of('Pg'));
+                if (pg) body.set(PDFName.of('Pg'), pg);
+                const bodyRef = ctx.register(body);
+                for (const k of others) {
+                    const d = k instanceof PDFRef ? ctx.lookup(k) : null;
+                    if (d instanceof PDFDict && d.get(S)) d.set(P, bodyRef);
+                }
+                const kept = list.filter(isPart);
+                node.set(K, ctx.obj([...kept, bodyRef]));
+                wrapped++;
+            }
+        }
+        for (const k of list) visit(k, seen);
+    };
+    const root = doc.catalog.lookup(PDFName.of('StructTreeRoot'), PDFDict);
+    const top = root.get(K);
+    for (const k of top instanceof PDFArray ? top.asArray() : [top]) visit(k);
+    return wrapped;
+}
+
 /** Applies all fix-ups to PDF bytes and returns the new bytes. */
 export async function applyPdfUaFixups(bytes, { title, lang = 'en' }) {
     const doc = await PDFDocument.load(bytes, { updateMetadata: false });
@@ -167,6 +213,8 @@ export async function applyPdfUaFixups(bytes, { title, lang = 'en' }) {
         const stream = ctx.flateStream(Buffer.from(result.content, 'latin1'));
         page.node.set(PDFName.of('Contents'), ctx.register(stream));
     }
+
+    wrapListItemBodies(doc);
 
     const structRoot = doc.catalog.lookup(PDFName.of('StructTreeRoot'), PDFDict);
     const roleMap = structRoot.lookup(PDFName.of('RoleMap')) ?? ctx.obj({});

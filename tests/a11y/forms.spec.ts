@@ -208,3 +208,32 @@ test('orientation quiz errors are tied to the control they describe', async ({ p
     await expect(name).not.toHaveAttribute('aria-invalid', /.*/);
     await expect(name).not.toHaveAttribute('aria-describedby', /.*/);
 });
+
+test('orientation channel copy fallback really selects the channel name it announces', async ({ page }) => {
+    await page.addInitScript(() => {
+        Object.defineProperty(navigator, 'clipboard', { value: { writeText: () => Promise.reject(new Error('denied')) } });
+    });
+    await page.goto('/orientation/');
+    await page.waitForLoadState('networkidle');
+    const chan = page.locator('.chan').first();
+    const name = await chan.getAttribute('data-chan');
+    // Show the stop that holds the channel buttons, as a user would see it.
+    await chan.evaluate((el) => el.closest('[hidden]')?.removeAttribute('hidden'));
+    await chan.click();
+    await expect.poll(() => page.evaluate(() => getSelection()?.toString())).toBe(name);
+    await expect(page.locator('#srStatus')).toContainText('is selected');
+});
+
+test('retaking the orientation quiz keeps the name already entered', async ({ page }) => {
+    await page.goto('/orientation/');
+    await page.waitForLoadState('networkidle');
+    await page.evaluate(() => document.getElementById('quiz')?.closest('[hidden]')?.removeAttribute('hidden'));
+    await page.locator('#pname').fill('Pat Lee');
+    await page.locator('#agree').check();
+    const groups = await page.locator('#quiz fieldset').count();
+    for (let i = 0; i < groups; i++) await page.locator('#quiz fieldset').nth(i).locator('input[type="radio"]').first().check();
+    await page.locator('#quiz [type="submit"], #quiz button:not([type="button"])').first().click();
+    await page.evaluate(() => document.getElementById('retake')?.closest('[hidden]')?.removeAttribute('hidden'));
+    await page.locator('#retake').evaluate((el) => (el as HTMLButtonElement).click());
+    await expect(page.locator('#pname')).toHaveValue('Pat Lee');
+});

@@ -53,6 +53,9 @@ test('the Cohort 2 syllabus PDF is tagged, titled and has a language', async () 
     expect(types.filter((t) => t === 'H1')).toHaveLength(1);
     expect(types.filter((t) => t === 'H2').length).toBe(6);
     expect(types.indexOf('H1')).toBeLessThan(types.indexOf('H2'));
+    // The five course modules are level-3 headings under 'Module breakdown'.
+    expect(types.filter((t) => t === 'H3').length).toBe(5);
+    expect(types.indexOf('H2')).toBeLessThan(types.indexOf('H3'));
     expect(types).toContain('L');
     expect(types).toContain('LI');
     expect(types).toContain('P');
