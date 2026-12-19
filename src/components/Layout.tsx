@@ -212,14 +212,21 @@ const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
     ];
 
     // Smooth-scroll when the target section already exists on the current page.
-    const handleAnchorClick = (e: React.MouseEvent<HTMLAnchorElement>, href: string) => {
+    // `fromMobileMenu`: the open menu locks page scrolling, so wait until it
+    // has closed (and released the lock) before scrolling to the section.
+    const handleAnchorClick = (e: React.MouseEvent<HTMLAnchorElement>, href: string, fromMobileMenu = false) => {
         const [path, id] = href.split('#');
         if (id && location.pathname === (path || '/')) {
             e.preventDefault();
             const el = document.getElementById(id);
             if (el) {
-                scrollToAndFocus(el);
                 window.history.pushState(null, '', href);
+                if (fromMobileMenu) {
+                    setIsMobileMenuOpen(false);
+                    window.setTimeout(() => scrollToAndFocus(el), 50);
+                } else {
+                    scrollToAndFocus(el);
+                }
             }
         }
     };
@@ -408,7 +415,7 @@ const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
                                                 <li key={link.id}>
                                                 <Link
                                                     to={link.href}
-                                                    onClick={(e) => { handleAnchorClick(e, link.href); setIsMobileMenuOpen(false); }}
+                                                    onClick={(e) => { handleAnchorClick(e, link.href, true); setIsMobileMenuOpen(false); }}
                                                     className={`block py-2 text-sm transition-colors ${activeSection === link.id ? 'text-white' : 'text-zinc-300 hover:text-white'}`}
                                                 >
                                                     {link.name}

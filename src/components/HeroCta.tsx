@@ -17,7 +17,9 @@ interface HeroCtaProps {
     onClick?: (e: React.MouseEvent<HTMLElement>) => void;
 }
 
-const CLASSES = 'group relative w-full sm:w-auto px-10 py-5 font-black rounded-2xl border-t border-white/20 shadow-2xl overflow-hidden flex items-center justify-center cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-4 focus-visible:ring-offset-black';
+// The focus indicator is an outline, not a box-shadow ring: the press
+// animation writes an inline box-shadow that would hide a ring (WCAG 2.4.7).
+const CLASSES = 'group relative w-full sm:w-auto px-10 py-5 font-black rounded-2xl border-t border-white/20 shadow-2xl overflow-hidden flex items-center justify-center cursor-pointer outline-none focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-white focus-visible:outline-offset-4';
 
 const pressVariants = {
     initial: { y: 0, opacity: 1, boxShadow: '0 4px 0 0 #1e1b4b' },

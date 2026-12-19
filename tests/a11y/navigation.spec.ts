@@ -195,3 +195,28 @@ test('mobile menu section links sit in nested lists under their page link', asyn
         await expect(group.getByRole('list').getByRole('link', { name: 'Get in Touch' })).toHaveCount(1);
     }
 });
+
+test('a same-page section link in the mobile menu scrolls to and focuses the section', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 667 });
+    await page.goto('/');
+    await settle(page);
+    await page.getByRole('button', { name: 'Open menu' }).click();
+    await page.locator('#mobile-menu').getByRole('link', { name: 'FAQ' }).click();
+    await expect(page.locator('#faq')).toBeFocused();
+    await expect.poll(async () => page.locator('#faq').evaluate((el) => Math.round(el.getBoundingClientRect().top)), { timeout: 4000 })
+        .toBeLessThan(200);
+});
+
+test('hero call-to-action buttons show a focus indicator', async ({ page }) => {
+    for (const path of ['/', '/partners', '/universities']) {
+        await page.goto(path);
+        await settle(page);
+        const cta = page.locator('main').getByRole(path === '/' ? 'link' : 'button', { name: path === '/' ? 'Get Started' : 'Become a Partner' }).first();
+        await cta.focus();
+        await page.keyboard.press('Shift+Tab');
+        await page.keyboard.press('Tab');
+        await expect(cta).toBeFocused();
+        const outline = await cta.evaluate((el) => { const s = getComputedStyle(el); return `${s.outlineStyle} ${s.outlineWidth}`; });
+        expect(outline, path).toMatch(/^solid [1-9]/);
+    }
+});
