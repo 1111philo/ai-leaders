@@ -304,16 +304,20 @@ test('clicking into a text field partly under the nav does not scroll the page',
     expect(await page.evaluate(() => window.scrollY)).toBe(before);
 });
 
-// Text spacing is checked with the web fonts blocked: the fallback fonts are
-// wider, which is the worst case (and what people get if the fonts fail to load).
+// Text spacing is checked with the web fonts blocked and the nav in a wide
+// fallback font: that is the worst case, and what people get if the fonts fail
+// to load. The font is pinned (DejaVu Sans, which Ubuntu uses for system-ui;
+// Verdana, with similar metrics, elsewhere) so the result doesn't depend on the
+// machine: a locally installed Inter would otherwise hide the problem.
 const blockWebFonts = (page: import('@playwright/test').Page) => page.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.abort());
+const WIDE_NAV_FONT = "nav, nav * { font-family: 'DejaVu Sans', Verdana, sans-serif !important; }";
 
 test('with text spacing increased at 320px the menu button stays fully on screen', async ({ page }) => {
     await blockWebFonts(page);
     await page.setViewportSize({ width: 320, height: 640 });
     await page.goto('/');
     await settle(page);
-    await page.addStyleTag({ content: '* { line-height: 1.5 !important; letter-spacing: .12em !important; word-spacing: .16em !important; } p { margin-bottom: 2em !important; }' });
+    await page.addStyleTag({ content: WIDE_NAV_FONT + '* { line-height: 1.5 !important; letter-spacing: .12em !important; word-spacing: .16em !important; } p { margin-bottom: 2em !important; }' });
     await page.waitForTimeout(500); // nav links transition letter-spacing over 300ms
     const button = page.getByRole('button', { name: 'Open menu' });
     const box = (await button.boundingBox())!;
@@ -322,12 +326,12 @@ test('with text spacing increased at 320px the menu button stays fully on screen
     expect(box.x + box.width).toBeLessThanOrEqual(320 - 3);
 });
 
-for (const width of [768, 800, 830]) test(`with text spacing increased at ${width}px every nav control stays on screen`, async ({ page }) => {
+for (const width of [768, 800, 830, 1024, 1200]) test(`with text spacing increased at ${width}px every nav control stays on screen`, async ({ page }) => {
     await blockWebFonts(page);
     await page.setViewportSize({ width, height: 700 });
     await page.goto('/');
     await settle(page);
-    await page.addStyleTag({ content: '* { line-height: 1.5 !important; letter-spacing: .12em !important; word-spacing: .16em !important; } p { margin-bottom: 2em !important; }' });
+    await page.addStyleTag({ content: WIDE_NAV_FONT + '* { line-height: 1.5 !important; letter-spacing: .12em !important; word-spacing: .16em !important; } p { margin-bottom: 2em !important; }' });
     await page.waitForTimeout(500); // nav links transition letter-spacing over 300ms
     const offscreen = await page.locator('nav > div').first().evaluate((bar) =>
         Array.from(bar.querySelectorAll<HTMLElement>('a, button'))
@@ -336,6 +340,28 @@ for (const width of [768, 800, 830]) test(`with text spacing increased at ${widt
             .filter(({ r }) => r.left < 0 || r.right > window.innerWidth)
             .map(({ name, r }) => `${name} ${Math.round(r.left)}-${Math.round(r.right)}`));
     expect(offscreen).toEqual([]);
+});
+
+test('the nav bar wraps only while its contents would overflow, and unwraps again', async ({ page }) => {
+    const errors: string[] = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    page.on('console', (m) => { if (m.type() === 'error' && /ResizeObserver/.test(m.text())) errors.push(m.text()); });
+    await blockWebFonts(page);
+    await page.setViewportSize({ width: 800, height: 700 });
+    await page.goto('/');
+    await settle(page);
+    const bar = page.locator('nav > div').first();
+    await expect(bar).not.toHaveAttribute('data-wrap');
+    const spacing = await page.addStyleTag({ content: WIDE_NAV_FONT + '* { line-height: 1.5 !important; letter-spacing: .12em !important; word-spacing: .16em !important; }' });
+    await expect(bar).toHaveAttribute('data-wrap', '');
+    // Wrapped, "Sign Up" stays at the right edge, and the page keeps clear of the taller bar.
+    const signUp = (await page.getByRole('link', { name: 'Sign Up' }).boundingBox())!;
+    expect(signUp.x + signUp.width).toBeGreaterThan(800 - 80);
+    const barHeight = await bar.evaluate((el) => el.getBoundingClientRect().height);
+    await expect.poll(() => page.evaluate(() => parseFloat(document.documentElement.style.getPropertyValue('--nav-height')))).toBeCloseTo(barHeight, 0);
+    await spacing.evaluate((el) => (el as Element).remove());
+    await expect(bar).not.toHaveAttribute('data-wrap');
+    expect(errors).toEqual([]);
 });
 
 test('the submenu still tracks "Get in Touch" after the form is replaced by its confirmation', async ({ page }) => {

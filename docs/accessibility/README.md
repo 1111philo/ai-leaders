@@ -3,8 +3,8 @@
 **Status: draft for review. This is not a statement of full conformance.**
 The changes below address each item in the December 18, 2026 engineering review (R1–R9),
 plus further issues our own audit and verification found. Independent verification
-confirmed the fixes up to build e066602, and a check of the later fixes (9076cf1) also confirmed them; the last small changes
-were checked only by the regression suite (see [Independent verification](#independent-verification)).
+confirmed the fixes up to build e066602, and a check of the later fixes (9076cf1) also confirmed them; the last changes
+were checked only by the regression suite and CI (see [Independent verification](#independent-verification)).
 Several WCAG criteria still need manual or specialist review before anyone can claim
 conformance; see the [coverage table](#coverage-by-success-criterion) and
 [What still needs manual or specialist review](#what-still-needs-manual-or-specialist-review).
@@ -106,7 +106,7 @@ these methods:
    - Animations still running after 5 seconds, with and without reduced motion.
    - PDF structure.
 
-   225 tests run on every pull request (`.github/workflows/accessibility.yml`). axe runs on every route
+   228 tests run on every pull request (`.github/workflows/accessibility.yml`). axe runs on every route
    at 1280x800 and, for eight routes (and the open mobile menu on two of them), at 375x667. The suite itself is
    type-checked in CI (`npm run typecheck:tests`).
 3. **Contrast measurement in the browser.** Colours are computed after the oklch
@@ -192,7 +192,7 @@ Notes on the spot checks in the request:
 
 ### Regression suite
 
-`npm run test:a11y`: 225 tests, all passing on the fixed build in Chromium. `npx tsc -b` and
+`npm run test:a11y`: 228 tests, all passing on the fixed build in Chromium. `npx tsc -b` and
 `npm run typecheck:tests` pass. veraPDF 1.28.2 reports PASS for the syllabus PDF on PDF/UA-1. `npm run lint` reports 2 errors that already existed at baseline, on lines this branch does not touch
 (`Layout.tsx` setState inside an effect, and `services/ai.ts` `any`).
 
@@ -297,7 +297,7 @@ confirmation. Of 10 problems reported, 9 were confirmed and 1 refuted, and they 
 
 | Problem | Severity | Caused by this branch | Outcome |
 | --- | --- | --- | --- |
-| With text spacing and fallback fonts at 768–830 px, the "Sign Up" pill ran off the right edge (1.4.12) | minor to moderate | no (baseline had it) | fixed in 9076cf1, with a test at 768, 800 and 830 px |
+| With text spacing and fallback fonts at 768–830 px, the "Sign Up" pill ran off the right edge (1.4.12) | minor to moderate | no (baseline had it) | reduced in 9076cf1, but CI on the draft PR showed it still happened with a wide fallback font (see below); fixed by letting the bar wrap |
 | AI tutor links: every link opened a new tab, including empty (unsafe, blanked) and in-page links | advisory | yes | fixed in 9076cf1; only web links open a new tab, and unsafe ones are plain text |
 | The menu button's focus ring lost about 3 px at the right edge at 320 px with text spacing | advisory | yes (left over from a round 2 regression) | fixed in 9076cf1 |
 | After a successful inquiry, the submenu stopped marking "Get in Touch", because the confirmation replaces the section | advisory | no | fixed in 9076cf1 |
@@ -309,7 +309,7 @@ confirmation. Of 10 problems reported, 9 were confirmed and 1 refuted, and they 
 **Check of the round 3 fixes (build 9076cf1).** A code-and-behaviour checker, with an adversarial verifier,
 confirmed every change:
 - Tutor links were checked on 27 markdown cases.
-- The nav was checked at every width from 320 to 1400 px with and without text spacing. 9076cf1 also fixes an overlap that the
+- The nav was checked at every width from 320 to 1400 px with and without text spacing (in Inter; see manual review item 16). 9076cf1 also fixes an overlap that the
   live code has at 768–982 px even without text spacing.
 - The submenu marker was checked on all 11 targets, in scroll sweeps and after the inquiry confirmation. Its observer
   fires only about 2 times a second while the tutor is replying and not at all when idle.
@@ -344,7 +344,7 @@ still open. "Pass" means no failure was found by the methods listed; it is not a
 | 1.4.5 Images of Text | Not checked systematically | Unknown (one product screenshot) | Content review (item 10) |
 | 1.4.10 Reflow | 320 px test on every route; 320x256 proxy | Pass | Real 400% zoom (item 3) |
 | 1.4.11 Non-text Contrast | Measurements of borders, dots, chart segments, focus rings | Pass | — |
-| 1.4.12 Text Spacing | Override tests at 320 px on every route; nav at 768–830 px | Pass | — |
+| 1.4.12 Text Spacing | Override tests at 320 px on every route (once also with a wide fallback font); nav at 320 and 768–1200 px in a wide font | Pass | — |
 | 1.4.13 Content on Hover or Focus | Submenu Escape test; finalist cards | Pass | — |
 | 2.1.1 Keyboard | Keyboard walks in three verification rounds; scrollable regions focusable | Pass | Firefox and Safari (item 2) |
 | 2.1.2 No Keyboard Trap | Keyboard walks; mobile menu tests | Pass | Firefox and Safari |
@@ -420,6 +420,7 @@ Each change is listed against the December 18 review item (R1–R9) or as **new*
 | New: final-verification follow-ups (1.3.1, 4.1.2, 3.3.1, 4.1.3, 2.5.3, 1.4.12) | The submenu's section marker is rebuilt on every route change and tied to the page it measured, so it never carries over to another page. The nav nudge tracks whether the last input was a pointer. Marked fields are re-checked as they are edited, and the summary's count follows them. Carousel announcements keep paragraph spaces, and the status is cleared when autoplay moves on. Tutor reply headings render as bold text, inline code has no read-aloud backticks, and links say they open a new tab. Orientation copy buttons keep their visible label in their name and can't stick; the selection fallback lasts until you move on; the quiz fits at 320 px; the intro says the quiz is stop 6. The menu button stays on screen with text spacing at 320 px. | `Layout.tsx`, `InquiryForm.tsx`, `WaitlistForm.tsx`, `Report.tsx`, `LessonChat.tsx`, `public/orientation/index.html` |
 | New: PDF structure follow-ups (1.3.1, 4.1.2) | The parent tree follows content moved into `LBody`, the module headings carry `/ActualText` ("Module 0: Foundations"), and the "≤12" stat maps to a real "≤". | `scripts/pdf-ua-fixups.mjs`, `scripts/build-syllabus-pdf.mjs`, PDF |
 | New: round 3 follow-ups (1.4.12, 2.4.7, 1.3.1) | Tighter nav spacing below the large breakpoint, so every control stays on screen with text spacing at 768–830 px and at 320 px. Tutor links: only web links open a new tab. The submenu follows sections that are replaced (the inquiry confirmation). The PDF fix-up handles marked content in form XObjects and direct-object elements, keeps loose list content in reading order, and stops with an error on list items it can't fix. Protocol-relative tutor links are treated as external, and link titles are kept. Axe now also runs at 375x667 and with the mobile menu open. | `Layout.tsx`, `lib/tutorMarkdown.tsx`, `LessonChat.tsx`, `scripts/pdf-ua-fixups.mjs` |
+| New: nav wraps instead of overflowing (1.4.12) | CI on the draft PR, whose runner lacks Inter, rendered the nav in DejaVu Sans and found "Sign Up" off screen at 768 and 800 px and the menu button 4 px past the edge at 320 px with text spacing. The spacing tweaks in 9076cf1 only fit Inter. Now the bar wraps onto a second row only while its contents would otherwise overflow; the usual layout is unchanged (pixel-identical to the previous build at eight widths from 320 to 1280 px). The text-spacing tests pin a wide font, cover 1024 and 1200 px too, and check that the bar unwraps again. | `Layout.tsx` |
 | Tooling | Playwright and axe regression suite (`tests/a11y`, type-checked with `tsconfig.tests.json`), CI workflow with a veraPDF job, `build:a11y` and `build:syllabus-pdf` scripts, lint fixes in touched files. | `playwright.config.ts`, `.github/workflows/accessibility.yml`, `package.json` |
 
 ## Remaining issues
@@ -505,11 +506,15 @@ Automated checks and scripted browser checks cannot settle these. Plan for each 
     about 2 seconds) carries information that isn't available elsewhere.
 15. **Consistency between the app and the static orientation page (3.2.3, 3.2.4).** `/orientation/` has its own
     header and navigation; compare the order and naming of shared controls with the app's nav and footer.
-16. **Measurement caveats.** The verification rounds measured contrast, reflow and text spacing with the
-    web fonts blocked (fallback fonts); the regression suite loads them, except for the nav text-spacing
-    tests, which block them on purpose as the wider case. Values close to a threshold should be rechecked
-    with the real fonts: Inter on the main site and the report, and Figtree, Bricolage Grotesque and
-    JetBrains Mono on `/orientation/`.
+16. **Measurement caveats.** The verification rounds blocked the web fonts, intending to measure the
+    wider fallback fonts. But Inter and JetBrains Mono are installed on the machine they ran on, so the
+    main site was still measured in Inter; `/orientation/` used fallbacks for Figtree and Bricolage
+    Grotesque. The real fallback case (fonts that fail to load on a machine without Inter) went
+    untested until CI on the draft PR caught the nav overflow above. After that fix, the 320 px reflow
+    and text-spacing checks were rerun once on every route with DejaVu Sans forced on all text, and
+    all passed. That run is not part of the suite; only the nav tests pin a wide font. Values close
+    to a threshold should be rechecked with the real fonts and with a fallback: Inter on the main site
+    and the report, and Figtree, Bricolage Grotesque and JetBrains Mono on `/orientation/`.
 
 
 ## How to rerun the checks

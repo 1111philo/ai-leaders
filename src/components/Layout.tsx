@@ -33,7 +33,26 @@ const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
     useEffect(() => {
         const bar = navBarRef.current;
         if (!bar) return;
+        // With wider text than designed for (a fallback font, or increased
+        // text spacing; WCAG 1.4.12) the bar's contents can overflow it and push
+        // "Sign Up" or the menu button off screen. Only then is the bar allowed
+        // to wrap onto a second row, so the usual layout is unchanged.
+        const overflows = () => {
+            const wrapped = bar.hasAttribute('data-wrap');
+            if (wrapped) bar.removeAttribute('data-wrap');
+            const result = bar.scrollWidth > bar.clientWidth + 1;
+            if (wrapped) bar.setAttribute('data-wrap', '');
+            return result;
+        };
+        let frame = 0;
+        const updateWrap = () => {
+            // Next frame: changing the layout inside the ResizeObserver callback
+            // would trigger a "ResizeObserver loop" error.
+            cancelAnimationFrame(frame);
+            frame = requestAnimationFrame(() => bar.toggleAttribute('data-wrap', overflows()));
+        };
         const measure = () => {
+            updateWrap();
             const height = bar.getBoundingClientRect().height;
             setNavHeight(height);
             // Exposed to CSS so scroll-padding-top keeps focused elements and
@@ -43,7 +62,13 @@ const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
         measure();
         const observer = new ResizeObserver(measure);
         observer.observe(bar);
-        return () => observer.disconnect();
+        // The bar's own size doesn't change when its text gets wider, but its
+        // children's do.
+        for (const child of Array.from(bar.children)) observer.observe(child);
+        return () => {
+            observer.disconnect();
+            cancelAnimationFrame(frame);
+        };
     }, []);
 
     const location = useLocation();
@@ -282,7 +307,7 @@ const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
                     if (isMobileMenuOpen && next && !e.currentTarget.contains(next)) setIsMobileMenuOpen(false);
                 }}
                 className={`fixed w-full z-50 transition-all duration-300 ${isScrolled ? 'bg-black/80 backdrop-blur-md border-b border-white/30' : 'bg-transparent'}`}>
-                <div ref={navBarRef} className="container mx-auto px-4 md:px-6 py-4 flex justify-between items-center gap-1 md:gap-4">
+                <div ref={navBarRef} className="group/navbar container mx-auto px-4 md:px-6 py-4 flex justify-between items-center gap-x-1 md:gap-x-4 gap-y-2 data-[wrap]:flex-wrap">
                     <Link to="/" className="text-xl md:text-2xl font-bold tracking-tighter cursor-pointer" onClick={() => window.scrollTo({ top: 0, behavior: scrollBehavior() })}>AI LEADERS</Link>
                     <ul className="hidden md:flex md:space-x-5 lg:space-x-8 text-sm font-medium list-none m-0 p-0">
                         {primaryNav.map((item) => (
@@ -362,7 +387,7 @@ const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
                             </li>
                         ))}
                     </ul>
-                    <div className="flex items-center space-x-2 md:space-x-3 lg:space-x-4">
+                    <div className="flex items-center space-x-2 md:space-x-3 lg:space-x-4 group-data-[wrap]/navbar:ml-auto">
                         <a
                             href="https://join.slack.com/t/1111philo/shared_invite/zt-2gmnevnx3-qR6119iBjUFxS4BgP8wXzA"
                             target="_blank"
