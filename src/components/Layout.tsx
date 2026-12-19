@@ -1,8 +1,9 @@
 
 import React, { useState, useEffect, useRef } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Link, useLocation } from 'react-router-dom';
+import { Link, useLocation, useNavigationType } from 'react-router-dom';
 import AnnouncementBanner from './AnnouncementBanner';
+import { focusElement, scrollBehavior, scrollToAndFocus } from '../lib/motion';
 
 const SlackIcon = ({ className }: { className?: string }) => (
     <svg viewBox="0 0 16 16" fill="currentColor" className={className} aria-hidden="true">
@@ -12,8 +13,9 @@ const SlackIcon = ({ className }: { className?: string }) => (
 
 const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
     const [isScrolled, setIsScrolled] = useState(false);
-    const [activeSection, setActiveSection] = useState<string>('');
+    const [active, setActive] = useState({ path: '', id: '' });
     const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+    const menuButtonRef = useRef<HTMLButtonElement>(null);
     // Which desktop submenu is showing. Driven by state rather than CSS
     // :hover/:focus-within so the submenu is genuinely absent from the DOM when
     // closed — a visibility:hidden submenu can't receive focus, which left these
@@ -31,48 +33,97 @@ const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
     useEffect(() => {
         const bar = navBarRef.current;
         if (!bar) return;
-        const measure = () => setNavHeight(bar.getBoundingClientRect().height);
+        // With wider text than designed for (a fallback font, or increased
+        // text spacing; WCAG 1.4.12) the bar's contents can overflow it and push
+        // "Sign Up" or the menu button off screen. Only then is the bar allowed
+        // to wrap onto a second row, so the usual layout is unchanged.
+        const overflows = () => {
+            const wrapped = bar.hasAttribute('data-wrap');
+            if (wrapped) bar.removeAttribute('data-wrap');
+            const result = bar.scrollWidth > bar.clientWidth + 1;
+            if (wrapped) bar.setAttribute('data-wrap', '');
+            return result;
+        };
+        let frame = 0;
+        const updateWrap = () => {
+            // Next frame: changing the layout inside the ResizeObserver callback
+            // would trigger a "ResizeObserver loop" error.
+            cancelAnimationFrame(frame);
+            frame = requestAnimationFrame(() => bar.toggleAttribute('data-wrap', overflows()));
+        };
+        const measure = () => {
+            updateWrap();
+            const height = bar.getBoundingClientRect().height;
+            setNavHeight(height);
+            // Exposed to CSS so scroll-padding-top keeps focused elements and
+            // scrolled-to sections out from under the fixed nav (WCAG 2.4.7).
+            document.documentElement.style.setProperty('--nav-height', `${height}px`);
+        };
         measure();
         const observer = new ResizeObserver(measure);
         observer.observe(bar);
-        return () => observer.disconnect();
+        // The bar's own size doesn't change when its text gets wider, but its
+        // children's do.
+        for (const child of Array.from(bar.children)) observer.observe(child);
+        return () => {
+            observer.disconnect();
+            cancelAnimationFrame(frame);
+        };
     }, []);
+
+    const location = useLocation();
+    const activeSection = active.path === location.pathname ? active.id : '';
 
     useEffect(() => {
         const handleScroll = () => {
             setIsScrolled(window.scrollY > 20);
         };
-
-        const observerOptions = {
-            root: null,
-            rootMargin: '-40% 0px -40% 0px',
-            threshold: 0
-        };
-
-        const observerCallback = (entries: IntersectionObserverEntry[]) => {
-            entries.forEach((entry) => {
-                if (entry.isIntersecting) {
-                    setActiveSection(entry.target.id);
-                }
-            });
-        };
-
-        const observer = new IntersectionObserver(observerCallback, observerOptions);
-        const sections = ['about', 'faq', 'apply', 'offer', 'platform', 'case-study', 'process', 'connect', 'benefits', 'requirements'];
-
-        sections.forEach((id) => {
-            const el = document.getElementById(id);
-            if (el) observer.observe(el);
-        });
-
         window.addEventListener('scroll', handleScroll);
-        return () => {
-            window.removeEventListener('scroll', handleScroll);
-            observer.disconnect();
-        };
+        return () => window.removeEventListener('scroll', handleScroll);
     }, []);
 
-    const location = useLocation();
+    // Track which of this page's sections is in the middle of the viewport, so
+    // the submenu can mark it. Re-run on every route change: each page has its
+    // own sections, and an id like "connect" exists on more than one page. The
+    // marker is keyed to the path it was measured on, so it never carries over
+    // to another page (WCAG 1.3.1, 4.1.2).
+    useEffect(() => {
+        const path = location.pathname;
+        const ids = ['about', 'faq', 'apply', 'offer', 'platform', 'case-study', 'process', 'connect', 'benefits', 'requirements'];
+        let sections: HTMLElement[] = [];
+        const visible = new Set<HTMLElement>();
+
+        const observer = new IntersectionObserver((entries) => {
+            entries.forEach((entry) => {
+                const el = entry.target as HTMLElement;
+                if (entry.isIntersecting) visible.add(el);
+                else visible.delete(el);
+            });
+            // The first section (in page order) crossing the middle band, or none.
+            const current = sections.find((el) => visible.has(el));
+            setActive({ path, id: current?.id ?? '' });
+        }, { root: null, rootMargin: '-40% 0px -40% 0px', threshold: 0 });
+
+        // A section can be replaced while the page is open (a form's success
+        // panel takes over #connect), so keep the observed set in step.
+        const collect = () => {
+            const next = ids
+                .map((id) => document.getElementById(id))
+                .filter((el): el is HTMLElement => el !== null)
+                .sort((a, b) => (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1));
+            if (next.length === sections.length && next.every((el, i) => el === sections[i])) return;
+            sections.filter((el) => !next.includes(el)).forEach((el) => { observer.unobserve(el); visible.delete(el); });
+            next.filter((el) => !sections.includes(el)).forEach((el) => observer.observe(el));
+            sections = next;
+        };
+        collect();
+        const mutations = new MutationObserver(collect);
+        mutations.observe(document.body, { childList: true, subtree: true });
+        return () => {
+            observer.disconnect();
+            mutations.disconnect();
+        };
+    }, [location.pathname]);
 
     // Close the mobile menu whenever the route or hash changes.
     useEffect(() => {
@@ -83,7 +134,11 @@ const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
     useEffect(() => {
         if (!isMobileMenuOpen) return;
         const onKeyDown = (e: KeyboardEvent) => {
-            if (e.key === 'Escape') setIsMobileMenuOpen(false);
+            if (e.key === 'Escape') {
+                setIsMobileMenuOpen(false);
+                // The menu (and whatever in it had focus) is about to unmount.
+                menuButtonRef.current?.focus();
+            }
         };
         document.body.style.overflow = 'hidden';
         window.addEventListener('keydown', onKeyDown);
@@ -93,18 +148,95 @@ const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
         };
     }, [isMobileMenuOpen]);
 
-    // Smooth-scroll to the anchor after navigating to a page with a hash.
+    // Browsers only scroll a newly focused element if it is off-screen, so a
+    // control sitting under the fixed nav stays hidden (common when tabbing
+    // backwards). Nudge the page so the focused element clears the nav
+    // (WCAG 2.4.7; 2.4.11 in WCAG 2.2).
     useEffect(() => {
+        // Keyboard focus only: nudging on a mouse click or tap would move the
+        // target from under the pointer and swallow the click (or break a text
+        // selection). :focus-visible alone can't tell, because text fields
+        // match it on mouse focus too, so track the last input modality.
+        let pointerActive = false;
+        const onPointerDown = () => { pointerActive = true; };
+        const onKeyDown = () => { pointerActive = false; };
+        const onFocusIn = (e: FocusEvent) => {
+            const el = e.target as HTMLElement | null;
+            const bar = navBarRef.current;
+            if (!el || !bar || el === document.body || el.closest('nav')) return;
+            if (getComputedStyle(el).position === 'fixed') return; // e.g. the skip link
+            if (pointerActive || !el.matches(':focus-visible')) return;
+            const navBottom = bar.getBoundingClientRect().bottom;
+            const rect = el.getBoundingClientRect();
+            if (rect.height === 0 || rect.top >= navBottom) return;
+            // Skip elements taller than the space below the nav (e.g. <main>
+            // when focused by a route change): their top is in view already.
+            if (rect.height > window.innerHeight - navBottom) return;
+            window.scrollBy({ top: rect.top - navBottom - 12, behavior: 'instant' });
+        };
+        document.addEventListener('pointerdown', onPointerDown, true);
+        document.addEventListener('keydown', onKeyDown, true);
+        document.addEventListener('focusin', onFocusIn);
+        return () => {
+            document.removeEventListener('pointerdown', onPointerDown, true);
+            document.removeEventListener('keydown', onKeyDown, true);
+            document.removeEventListener('focusin', onFocusIn);
+        };
+    }, []);
+
+    // A submenu opened by hovering must be dismissible without moving the
+    // pointer (WCAG 1.4.13), so listen for Escape on the document, not only
+    // when focus is inside the menu item.
+    useEffect(() => {
+        if (!openMenu) return;
+        const onKeyDown = (e: KeyboardEvent) => {
+            if (e.key !== 'Escape') return;
+            const item = document.activeElement?.closest('nav li');
+            setOpenMenu(null);
+            item?.querySelector<HTMLButtonElement>('button[aria-expanded]')?.focus();
+        };
+        document.addEventListener('keydown', onKeyDown);
+        return () => document.removeEventListener('keydown', onKeyDown);
+    }, [openMenu]);
+
+    // Single-page navigation doesn't load a new document, so the browser keeps
+    // the old scroll position and focus is left on a link that no longer exists.
+    // On every route change: start the new page at the top and move focus to
+    // its h1 (or to <main>), which screen readers announce (WCAG 2.4.3, 4.1.3).
+    // With a #hash, scroll to and focus that section instead. The previous path
+    // is tracked in a ref so the first render (and StrictMode's double effect)
+    // leaves focus alone.
+    const navigationType = useNavigationType();
+    const mainRef = useRef<HTMLElement>(null);
+    const previousPath = useRef(location.pathname);
+
+    useEffect(() => {
+        const pathChanged = previousPath.current !== location.pathname;
+        previousPath.current = location.pathname;
+        if (!pathChanged && !location.hash) return;
+
         if (location.hash) {
-            const id = location.hash.substring(1);
+            // A malformed escape (e.g. "#100%") must not crash the page.
+            let id = location.hash.substring(1);
+            try { id = decodeURIComponent(id); } catch { /* use the raw fragment */ }
             // Wait a tick for the destination page to render.
             const timer = setTimeout(() => {
                 const el = document.getElementById(id);
-                if (el) el.scrollIntoView({ behavior: 'smooth' });
+                if (el) scrollToAndFocus(el);
             }, 100);
             return () => clearTimeout(timer);
         }
-    }, [location.pathname, location.hash]);
+
+        // Back/forward: let the browser restore the old position.
+        if (navigationType !== 'POP') window.scrollTo({ top: 0, left: 0, behavior: 'instant' as ScrollBehavior });
+        const frame = requestAnimationFrame(() => {
+            const main = mainRef.current;
+            if (!main) return;
+            const heading = main.querySelector<HTMLElement>('h1');
+            focusElement(heading ?? main);
+        });
+        return () => cancelAnimationFrame(frame);
+    }, [location.pathname, location.hash, navigationType]);
 
     const primaryNav = [
         {
@@ -139,14 +271,21 @@ const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
     ];
 
     // Smooth-scroll when the target section already exists on the current page.
-    const handleAnchorClick = (e: React.MouseEvent<HTMLAnchorElement>, href: string) => {
+    // `fromMobileMenu`: the open menu locks page scrolling, so wait until it
+    // has closed (and released the lock) before scrolling to the section.
+    const handleAnchorClick = (e: React.MouseEvent<HTMLAnchorElement>, href: string, fromMobileMenu = false) => {
         const [path, id] = href.split('#');
         if (id && location.pathname === (path || '/')) {
             e.preventDefault();
             const el = document.getElementById(id);
             if (el) {
-                el.scrollIntoView({ behavior: 'smooth' });
                 window.history.pushState(null, '', href);
+                if (fromMobileMenu) {
+                    setIsMobileMenuOpen(false);
+                    window.setTimeout(() => scrollToAndFocus(el), 50);
+                } else {
+                    scrollToAndFocus(el);
+                }
             }
         }
     };
@@ -159,10 +298,18 @@ const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
             >
                 Skip to main content
             </a>
-            <nav aria-label="Main navigation" className={`fixed w-full z-50 transition-all duration-300 ${isScrolled ? 'bg-black/80 backdrop-blur-md border-b border-white/30' : 'bg-transparent'}`}>
-                <div ref={navBarRef} className="container mx-auto px-4 md:px-6 py-4 flex justify-between items-center">
-                    <Link to="/" className="text-xl md:text-2xl font-bold tracking-tighter cursor-pointer" onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}>AI LEADERS</Link>
-                    <ul className="hidden md:flex space-x-8 text-sm font-medium list-none m-0 p-0">
+            <nav
+                aria-label="Main navigation"
+                onBlur={(e) => {
+                    // Tabbing past the last menu link would otherwise move focus
+                    // onto page content hidden behind the open menu (WCAG 2.4.3).
+                    const next = e.relatedTarget as Node | null;
+                    if (isMobileMenuOpen && next && !e.currentTarget.contains(next)) setIsMobileMenuOpen(false);
+                }}
+                className={`fixed w-full z-50 transition-all duration-300 ${isScrolled ? 'bg-black/80 backdrop-blur-md border-b border-white/30' : 'bg-transparent'}`}>
+                <div ref={navBarRef} className="group/navbar container mx-auto px-4 md:px-6 py-4 flex justify-between items-center gap-x-1 md:gap-x-4 gap-y-2 data-[wrap]:flex-wrap">
+                    <Link to="/" className="text-xl md:text-2xl font-bold tracking-tighter cursor-pointer" onClick={() => window.scrollTo({ top: 0, behavior: scrollBehavior() })}>AI LEADERS</Link>
+                    <ul className="hidden md:flex md:space-x-5 lg:space-x-8 text-sm font-medium list-none m-0 p-0">
                         {primaryNav.map((item) => (
                             <li
                                 key={item.path}
@@ -198,7 +345,7 @@ const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
                                     aria-expanded={openMenu === item.path}
                                     aria-label={`${item.name} sections`}
                                     onClick={() => setOpenMenu(openMenu === item.path ? null : item.path)}
-                                    className="p-1 -m-1 text-zinc-300 hover:text-white transition-colors rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-white"
+                                    className="p-1.5 -my-1.5 text-zinc-300 hover:text-white transition-colors rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-white"
                                 >
                                     <svg
                                         className={`w-3 h-3 transition-transform duration-200 ${openMenu === item.path ? 'rotate-180' : ''}`}
@@ -222,8 +369,11 @@ const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
                                                             handleAnchorClick(e, link.href);
                                                             setOpenMenu(null);
                                                         }}
-                                                        className={`block px-5 py-2.5 text-sm transition-colors focus:outline-none focus-visible:bg-white/10 focus-visible:text-white ${activeSection === link.id
-                                                            ? 'text-white'
+                                                        // The section in view is marked by a bar and weight as well
+                                                        // as colour, and exposed to assistive tech (WCAG 1.4.1).
+                                                        aria-current={location.pathname === item.path && activeSection === link.id ? 'location' : undefined}
+                                                        className={`block px-5 py-2.5 text-sm transition-colors focus:outline-none focus-visible:bg-white/10 focus-visible:text-white focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white ${location.pathname === item.path && activeSection === link.id
+                                                            ? 'text-white font-semibold shadow-[inset_3px_0_0_0_white]'
                                                             : 'text-zinc-300 hover:text-white hover:bg-white/5'
                                                             }`}
                                                     >
@@ -237,12 +387,12 @@ const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
                             </li>
                         ))}
                     </ul>
-                    <div className="flex items-center space-x-3 md:space-x-4">
+                    <div className="flex items-center space-x-2 md:space-x-3 lg:space-x-4 group-data-[wrap]/navbar:ml-auto">
                         <a
                             href="https://join.slack.com/t/1111philo/shared_invite/zt-2gmnevnx3-qR6119iBjUFxS4BgP8wXzA"
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="text-zinc-300 hover:text-[#4A154B] transition-colors"
+                            className="block p-0.5 -my-0.5 rounded text-zinc-300 hover:text-white transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-white"
                             aria-label="Slack channel (opens in a new tab)"
                         >
                             <SlackIcon className="w-5 h-5" />
@@ -251,7 +401,7 @@ const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
                             href="https://github.com/1111philo/plato"
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="text-zinc-300 hover:text-white transition-colors"
+                            className="block p-0.5 -my-0.5 rounded text-zinc-300 hover:text-white transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-white"
                             aria-label="GitHub repository (opens in a new tab)"
                         >
                             <svg viewBox="0 0 24 24" fill="currentColor" className="w-5 h-5" aria-hidden="true">
@@ -272,12 +422,13 @@ const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
                             Sign Up
                         </Link>
                         <button
+                            ref={menuButtonRef}
                             type="button"
                             onClick={() => setIsMobileMenuOpen((open) => !open)}
                             aria-label={isMobileMenuOpen ? 'Close menu' : 'Open menu'}
                             aria-expanded={isMobileMenuOpen}
-                            aria-controls="mobile-menu"
-                            className="md:hidden p-2 -mr-2 text-zinc-200 hover:text-white rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-white"
+                            aria-controls={isMobileMenuOpen ? 'mobile-menu' : undefined}
+                            className="md:hidden p-2 text-zinc-200 hover:text-white rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-white"
                         >
                             <svg className="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} aria-hidden="true">
                                 {isMobileMenuOpen ? (
@@ -301,9 +452,19 @@ const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
                             transition={{ duration: 0.2 }}
                             className="md:hidden overflow-hidden bg-black/95 backdrop-blur-md border-t border-white/30"
                         >
-                            <div className="container mx-auto px-4 py-4 space-y-6">
+                            {/* The menu can be taller than a short or zoomed viewport and the
+                                page behind it is scroll-locked, so the menu scrolls itself
+                                (WCAG 1.4.10). */}
+                            <div
+                                className="container mx-auto px-4 py-4 space-y-6 overflow-y-auto overscroll-contain"
+                                style={{ maxHeight: `calc(100dvh - ${navHeight ?? 72}px)` }}
+                            >
+                                {/* Nested lists give each section link its page as context:
+                                    "Get in Touch" appears under both For Partners and For
+                                    Universities (WCAG 1.3.1, 2.4.4). */}
+                                <ul className="space-y-6 list-none m-0 p-0">
                                 {primaryNav.map((item) => (
-                                    <div key={item.path}>
+                                    <li key={item.path}>
                                         <Link
                                             to={item.path}
                                             onClick={() => setIsMobileMenuOpen(false)}
@@ -311,20 +472,23 @@ const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
                                         >
                                             {item.name}
                                         </Link>
-                                        <div className="pl-3 border-l border-white/30 space-y-1">
+                                        <ul className="pl-3 border-l border-white/30 space-y-1 list-none m-0">
                                             {item.links.map((link) => (
+                                                <li key={link.id}>
                                                 <Link
-                                                    key={link.id}
                                                     to={link.href}
-                                                    onClick={(e) => { handleAnchorClick(e, link.href); setIsMobileMenuOpen(false); }}
-                                                    className={`block py-2 text-sm transition-colors ${activeSection === link.id ? 'text-white' : 'text-zinc-300 hover:text-white'}`}
+                                                    onClick={(e) => { handleAnchorClick(e, link.href, true); setIsMobileMenuOpen(false); }}
+                                                    aria-current={location.pathname === item.path && activeSection === link.id ? 'location' : undefined}
+                                                    className={`block py-2 text-sm transition-colors ${location.pathname === item.path && activeSection === link.id ? 'text-white font-semibold' : 'text-zinc-300 hover:text-white'}`}
                                                 >
                                                     {link.name}
                                                 </Link>
+                                                </li>
                                             ))}
-                                        </div>
-                                    </div>
+                                        </ul>
+                                    </li>
                                 ))}
+                                </ul>
                                 <a
                                     href="https://plato.courses"
                                     className="block pt-2 border-t border-white/30 text-sm font-medium text-zinc-200 hover:text-white"
@@ -339,7 +503,8 @@ const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
 
             {location.pathname !== '/graduation' && <AnnouncementBanner topOffset={navHeight} />}
 
-            <main id="main-content" className="flex-grow">
+            {/* tabIndex lets the skip link and route changes move focus here. */}
+            <main id="main-content" ref={mainRef} tabIndex={-1} className="flex-grow focus:outline-none">
                 {children}
             </main>
 
@@ -351,7 +516,7 @@ const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
                             <p className="text-zinc-300 text-sm">Harnessing the next generation of tech leaders.</p>
                         </div>
                         <div className="text-gray-300 text-sm">
-                            Questions? Email <a href="mailto:help@ai-leaders.org" className="text-white hover:underline transition-all">help@ai-leaders.org</a>
+                            Questions? Email <a href="mailto:help@ai-leaders.org" className="text-white underline underline-offset-2 hover:no-underline focus:outline-none focus-visible:ring-2 focus-visible:ring-white rounded-sm">help@ai-leaders.org</a>
                         </div>
                     </div>
                 </div>

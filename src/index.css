@@ -8,11 +8,28 @@
   font-weight: 400;
 
   color-scheme: dark;
-  scroll-behavior: smooth;
+}
+
+/* Smooth scrolling only for people who haven't asked for reduced motion. */
+@media (prefers-reduced-motion: no-preference) {
+  :root {
+    scroll-behavior: smooth;
+  }
+}
+
+/* Headings and sections that receive focus from script (route changes, in-page
+   jumps, form confirmations) aren't controls and aren't in the Tab order, so
+   they don't need a focus ring. Real controls keep theirs. */
+:where([tabindex="-1"]):focus {
+  outline: none;
 }
 
 body {
   margin: 0;
+  /* Break a word only when it can't fit on a line otherwise, so long words
+     don't push the page sideways at 320px or with text spacing (WCAG 1.4.10,
+     1.4.12). */
+  overflow-wrap: break-word;
   min-width: 320px;
   min-height: 100vh;
   background-color: #000000;
@@ -23,4 +40,18 @@ body {
    disclosure is shown inline next to the application form instead. */
 .grecaptcha-badge {
   visibility: hidden;
+}
+/* Keep focused elements and scrolled-to sections clear of the fixed nav
+   (WCAG 2.4.7; 2.4.11 in WCAG 2.2). Layout sets --nav-height. */
+html {
+  scroll-padding-top: calc(var(--nav-height, 72px) + 12px);
+}
+
+/* Many controls replace the outline with a box-shadow ring, which forced-colors
+   mode (Windows High Contrast) removes. Restore a system-colour outline there. */
+@media (forced-colors: active) {
+  :focus-visible {
+    outline: 2px solid CanvasText !important;
+    outline-offset: 2px;
+  }
 }

@@ -11,9 +11,9 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Figtree:wght@400;500;600;700&family=JetBrains+Mono:wght@500&display=swap">
 <style>
-/* Layout: black welcome band, then one centered card that steps through five orientation stops, ending in a graded quiz and a screenshot-ready score card. */
+/* Layout: black welcome band, then one centered card that steps through five orientation stops plus a sixth, the graded quiz and a screenshot-ready score card. */
 :root{
-  --bg:#FFFFFF; --surface:#FFFFFF; --soft:#F4F3F6; --ink:#0B0B0D; --muted:#5A5862; --line:#E2E1E6;
+  --bg:#FFFFFF; --surface:#FFFFFF; --soft:#F4F3F6; --ink:#0B0B0D; --muted:#5A5862; --line:#E2E1E6; --field-line:#8A8893;
   --purple:#6A2BD9; --purple-text:#5B21C8; --purple-soft:#F1EBFC; --blue:#6A2BD9; --lime:#C4F135; --lime-ink:#1B2104;
   --good:#1A7A43; --good-soft:#E3F5EA; --bad:#C03545; --bad-soft:#FBE7EA;
   --black:#0B0B0D; --purple-fill:#6A2BD9; --rule-accent:#C4F135;
@@ -22,11 +22,11 @@
   --f-mono:"JetBrains Mono",ui-monospace,"SFMono-Regular",Menlo,monospace;
 }
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
-  --bg:#0B0B0D; --surface:#141417; --soft:#1C1C21; --ink:#F4F4F6; --muted:#A3A1AC; --line:#2A2A31;
+  --bg:#0B0B0D; --surface:#141417; --soft:#1C1C21; --ink:#F4F4F6; --muted:#A3A1AC; --line:#2A2A31; --field-line:#6B6A74;
   --purple:#8E5CF5; --purple-text:#B898FF; --purple-soft:#211A33; --blue:#8E5CF5; --lime:#C4F135; --lime-ink:#1B2104;
   --good:#5BD68B; --good-soft:#123222; --bad:#FF7F8C; --bad-soft:#3A1720; --black:#000000; --purple-fill:#7B3FE4; --rule-accent:#5B21C8; color-scheme:dark}}
 :root[data-theme="dark"]{
-  --bg:#0B0B0D; --surface:#141417; --soft:#1C1C21; --ink:#F4F4F6; --muted:#A3A1AC; --line:#2A2A31;
+  --bg:#0B0B0D; --surface:#141417; --soft:#1C1C21; --ink:#F4F4F6; --muted:#A3A1AC; --line:#2A2A31; --field-line:#6B6A74;
   --purple:#8E5CF5; --purple-text:#B898FF; --purple-soft:#211A33; --blue:#8E5CF5; --lime:#C4F135; --lime-ink:#1B2104;
   --good:#5BD68B; --good-soft:#123222; --bad:#FF7F8C; --bad-soft:#3A1720; --black:#000000; --purple-fill:#7B3FE4; --rule-accent:#5B21C8; color-scheme:dark}
 
@@ -62,7 +62,7 @@ p{margin:0}
 .sr-only{position:absolute!important;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
 [tabindex="-1"]:focus:not(:focus-visible){outline:none}
 
-.panel{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:clamp(20px,4vw,36px);display:grid;gap:22px}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:clamp(20px,4vw,36px);display:grid;grid-template-columns:minmax(0,1fr);gap:22px}
 .panel-head{display:grid;gap:8px}
 .panel-head .eyebrow{color:var(--purple-text)}
 .panel-head h2{font-size:clamp(26px,4vw,36px);font-weight:800;letter-spacing:-.015em}
@@ -133,17 +133,23 @@ h3,.howto h4{font-size:19px;font-weight:600}
 .q legend .qn{font:500 13px var(--f-mono);color:var(--purple-text);padding-top:3px;white-space:nowrap}
 fieldset.q{margin:0;min-width:0}
 .opts{display:grid;gap:8px}
-.opt{display:grid;grid-template-columns:20px 1fr;gap:10px;align-items:start;border:1px solid var(--line);border-radius:10px;padding:10px 12px;cursor:pointer}
+.opt{display:grid;grid-template-columns:20px 1fr;gap:10px;align-items:start;border:1px solid var(--field-line);border-radius:10px;padding:10px 12px;cursor:pointer}
 .opt input{margin:3px 0 0;accent-color:var(--purple);width:16px;height:16px}
 .opt:has(input:checked){border-color:var(--purple);background:var(--soft)}
-.opt.right{border-color:var(--good);background:var(--good-soft)}
-.opt.wrong{border-color:var(--bad);background:var(--bad-soft)}
+.opt.right,.opt.right:has(input:checked){border-color:var(--good);background:var(--good-soft)}
+.opt.wrong,.opt.wrong:has(input:checked){border-color:var(--bad);background:var(--bad-soft)}
+/* Graded state in words as well as colour (WCAG 1.4.1). */
+.opt .mark{grid-column:2;font-size:13px;font-weight:700}
+.opt.right .mark{color:var(--good)}
+.opt.wrong .mark{color:var(--bad)}
 .fb{font-size:14.5px;padding:10px 12px;border-radius:10px}
 .fb.ok{background:var(--good-soft);color:var(--good)}
 .fb.no{background:var(--bad-soft);color:var(--bad)}
 .namefield{display:grid;gap:6px}
+.namefield .req{font-weight:400;color:var(--muted)}
+.namefield input::placeholder{color:var(--muted);opacity:1}
 .namefield label{font-weight:700}
-.namefield input{font:500 16px var(--f-body);padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink)}
+.namefield input{min-width:0;font:500 16px var(--f-body);padding:12px 14px;border:1px solid var(--field-line);border-radius:10px;background:var(--surface);color:var(--ink)}
 .err{color:var(--bad);font-size:14.5px;font-weight:600}
 
 /* Try-again card */
@@ -221,6 +227,7 @@ fieldset.q{margin:0;min-width:0}
 @media (max-width:640px){
   .plc{grid-template-columns:auto 1fr}
   .plc .chan{grid-column:2;justify-self:start;white-space:normal;word-break:break-all}
+  .chan{white-space:normal;overflow-wrap:anywhere;max-width:100%;text-align:left}
   .howto{grid-template-columns:1fr}
 }
 @media (max-width:640px){
@@ -245,7 +252,7 @@ fieldset.q{margin:0;min-width:0}
   <div class="wrap">
     <div class="eyebrow">AI Leaders · Orientation</div>
     <h1>Welcome, AI Leader.</h1>
-    <p>This is the short version of everything you need to know before you start. You'll get a tour of Slack and Plato in your live kick-off call. Work through the five stops, then take the quiz and send your score to your Plato coach.</p>
+    <p>This is the short version of everything you need to know before you start. You'll get a tour of Slack and Plato in your live kick-off call. Work through the five stops, then take the quiz (stop 6) and send your score to your Plato coach.</p>
     <p style="font-size:15px;color:rgba(255,255,255,.75)"><b style="color:#fff">Heads up:</b> this page doesn't save your progress. Plan to finish in one sitting, and screenshot your score before you close it.</p>
   </div>
 </header>
@@ -364,7 +371,7 @@ fieldset.q{margin:0;min-width:0}
         <div class="eyebrow">Email</div>
         <div class="val" id="email">help@ai-leaders.org</div>
         <p>For account, access, or anything you'd rather not post in Slack.</p>
-        <button class="copy" id="copyEmail" type="button" aria-label="Copy email address help@ai-leaders.org">Copy address</button>
+        <button class="copy" id="copyEmail" type="button" aria-label="Copy address help@ai-leaders.org">Copy address</button>
       </div>
       <div class="contact">
         <div class="eyebrow">Comments &amp; concerns</div>
@@ -484,8 +491,8 @@ fieldset.q{margin:0;min-width:0}
     <form id="quiz" novalidate>
       <div style="display:grid;gap:14px">
         <div class="namefield">
-          <label for="pname">Your full name</label>
-          <input id="pname" autocomplete="name" placeholder="First and last name" aria-required="true" aria-describedby="qerr">
+          <label for="pname">Your full name <span class="req" aria-hidden="true">(required)</span></label>
+          <input id="pname" autocomplete="name" placeholder="First and last name" aria-required="true">
         </div>
         <div id="questions" style="display:grid;gap:14px"></div>
         <div class="check"><label><input type="checkbox" id="agree" aria-required="true"><span><b>I agree to the AI Leaders Community Agreement, and I understand that my participation data is collected for program evaluation and improvement</b><small>You'll find both in Stop 4, Help &amp; community.</small></span></label></div>
@@ -563,7 +570,9 @@ fieldset.q{margin:0;min-width:0}
     var li=document.createElement("li");
     var b=document.createElement("button");
     b.type="button";
-    b.innerHTML='<span class="n">'+(i+1)+'</span><span class="t">'+t+'</span>';
+    // The name is built from the visible number and title (WCAG 2.5.3 Label in
+    // Name: speech users can say what they see), plus hidden position/state.
+    b.innerHTML='<span class="n">'+(i+1)+'</span> <span class="t">'+t+'</span><span class="sr-only st"></span>';
     b.addEventListener("click",function(){show(i,true)});
     li.appendChild(b); stepsEl.appendChild(li);
   });
@@ -577,7 +586,7 @@ fieldset.q{margin:0;min-width:0}
       if(k===i) b.setAttribute("aria-current","step"); else b.removeAttribute("aria-current");
       var isDone=!!seen[k] && k!==i && k<LAST;
       b.classList.toggle("done",isDone);
-      b.setAttribute("aria-label","Stop "+(k+1)+" of "+TITLES.length+": "+TITLES[k]+(isDone?", visited":""));
+      b.querySelector(".st").textContent=", stop "+(k+1)+" of "+TITLES.length+(isDone?", visited":"");
     });
     document.getElementById("prev").disabled=i===0;
     var nx=document.getElementById("next");
@@ -599,21 +608,44 @@ fieldset.q{margin:0;min-width:0}
     document.getElementById("portmsg").textContent=n===pcs.length?"That's the standard: all six, each with clear evidence of skill.":"";
   })});
 
+  /* Copy buttons. A temporary label ("Copied") also goes into the accessible
+     name, so what is shown is always part of what is read (2.5.3). The
+     original label is saved once, so quick repeat presses can't leave a
+     temporary label behind as the "original". */
+  function setLabel(btn,text,name){
+    if(!btn.hasAttribute("data-text")){btn.setAttribute("data-text",btn.textContent);btn.setAttribute("data-label",btn.getAttribute("aria-label")||"");}
+    clearTimeout(btn._restore);
+    btn.textContent=text;btn.setAttribute("aria-label",name);
+  }
+  function restoreLabel(btn){
+    clearTimeout(btn._restore);
+    if(!btn.hasAttribute("data-text")) return;
+    if(btn.textContent!==btn.getAttribute("data-text")) btn.textContent=btn.getAttribute("data-text");
+    btn.setAttribute("aria-label",btn.getAttribute("data-label"));
+  }
+  function flashLabel(btn,text,name,ms){setLabel(btn,text,name);btn._restore=setTimeout(function(){restoreLabel(btn)},ms);}
+
   /* Copy channel names */
   [].slice.call(document.querySelectorAll(".chan")).forEach(function(btn){
     btn.addEventListener("click",function(){
-      var name=btn.getAttribute("data-chan"), label=btn.textContent;
-      function done(t,say){btn.textContent=t;announce(say);setTimeout(function(){btn.textContent=label},1600);}
-      function sel(){var r=document.createRange();r.selectNodeContents(btn);var x=getSelection();x.removeAllRanges();x.addRange(r);done("Selected, press copy","Couldn't copy automatically. The channel name "+name+" is selected; copy it with your keyboard.");}
-      try{navigator.clipboard.writeText(name).then(function(){done("Copied","Copied "+name)},sel);}catch(e){sel();}
+      var name=btn.getAttribute("data-chan");
+      function sel(){
+        // The button's own text is the channel name: restore it, then select it.
+        // No timer touches the text afterwards, so the selection (and the
+        // announcement that it is selected) stays true until focus moves on.
+        restoreLabel(btn);
+        var r=document.createRange();r.selectNodeContents(btn);var x=getSelection();x.removeAllRanges();x.addRange(r);
+        announce("Couldn't copy automatically. The channel name "+name+" is selected; copy it with your keyboard.");
+      }
+      try{navigator.clipboard.writeText(name).then(function(){flashLabel(btn,"Copied","Copied channel name "+name,1600);announce("Copied "+name)},sel);}catch(e){sel();}
     });
   });
 
   /* Copy email */
   document.getElementById("copyEmail").addEventListener("click",function(){
     var btn=this, txt="help@ai-leaders.org";
-    function sel(){var r=document.createRange();r.selectNodeContents(document.getElementById("email"));var s=getSelection();s.removeAllRanges();s.addRange(r);btn.textContent="Selected, press copy";announce("Couldn't copy automatically. The address "+txt+" is selected; copy it with your keyboard.");}
-    try{navigator.clipboard.writeText(txt).then(function(){btn.textContent="Copied";announce("Copied "+txt);setTimeout(function(){btn.textContent="Copy address"},1800)},sel);}catch(e){sel();}
+    function sel(){var r=document.createRange();r.selectNodeContents(document.getElementById("email"));var s=getSelection();s.removeAllRanges();s.addRange(r);flashLabel(btn,"Selected, press copy","Selected, press copy: address "+txt,4000);announce("Couldn't copy automatically. The address "+txt+" is selected; copy it with your keyboard.");}
+    try{navigator.clipboard.writeText(txt).then(function(){flashLabel(btn,"Copied","Copied address "+txt,1800);announce("Copied "+txt)},sel);}catch(e){sel();}
   });
 
   /* Quiz */
@@ -644,11 +676,14 @@ fieldset.q{margin:0;min-width:0}
     var name=document.getElementById("pname").value.trim();
     var answers=Q.map(function(_,i){var c=form.querySelector('input[name="q'+i+'"]:checked');return c?+c.value:-1});
     var missing=answers.map(function(a,i){return a<0?i+1:0}).filter(Boolean);
-    var pn=document.getElementById("pname");
-    pn.removeAttribute("aria-invalid");
-    if(!name){err.textContent="Add your full name so your coach knows whose score this is.";pn.setAttribute("aria-invalid","true");pn.focus();return;}
-    if(!document.getElementById("agree").checked){err.textContent="Check the box to agree to the Community Agreement and data statement before submitting.";document.getElementById("agree").focus();return;}
-    if(missing.length){err.textContent="Answer every question before checking. Still open: Q"+missing.join(", Q")+".";var fq=document.getElementById("q"+(missing[0]-1));fq.scrollIntoView({behavior:SMOOTH,block:"center"});fq.querySelector("input").focus({preventScroll:true});return;}
+    var pn=document.getElementById("pname"), ag=document.getElementById("agree");
+    // Tie the error message to the control it is about (WCAG 3.3.1, 1.3.1):
+    // mark only that control invalid and describe it by the message.
+    form.querySelectorAll('[aria-invalid]').forEach(function(el){el.removeAttribute("aria-invalid");el.removeAttribute("aria-describedby");});
+    function flag(el,msg){err.textContent=msg;el.setAttribute("aria-invalid","true");el.setAttribute("aria-describedby","qerr");}
+    if(!name){flag(pn,"Add your full name so your coach knows whose score this is.");pn.focus();return;}
+    if(!ag.checked){flag(ag,"Check the box to agree to the Community Agreement and data statement before submitting.");ag.focus();return;}
+    if(missing.length){var fq=document.getElementById("q"+(missing[0]-1));fq.querySelectorAll("input").forEach(function(r){flag(r,"Answer every question before checking. Still open: Q"+missing.join(", Q")+".");});fq.scrollIntoView({behavior:SMOOTH,block:"center"});fq.querySelector("input").focus({preventScroll:true});return;}
     err.textContent="";
     var score=0;
     Q.forEach(function(item,i){
@@ -661,7 +696,7 @@ fieldset.q{margin:0;min-width:0}
         var tag="";
         if(j===item.a){l.classList.add("right");tag=j===answers[i]?" (your answer, correct)":" (correct answer)";}
         else if(j===answers[i]){l.classList.add("wrong");tag=" (your answer, incorrect)";}
-        if(tag){var m=document.createElement("span");m.className="sr-only mark";m.textContent=tag;l.appendChild(m);}
+        if(tag){var m=document.createElement("span");m.className="mark";m.textContent=tag;l.appendChild(m);}
       });
       var fb=fs.querySelector(".fb"); fb.hidden=false;
       fs.setAttribute("aria-describedby",fb.id);
@@ -695,7 +730,10 @@ fieldset.q{margin:0;min-width:0}
     rh.focus({preventScroll:true});
   });
   document.getElementById("retake").addEventListener("click",function(){
+    // Keep the name and agreement already given; only the answers reset.
+    var keepName=document.getElementById("pname").value, keepAgree=document.getElementById("agree").checked;
     form.reset();
+    document.getElementById("pname").value=keepName; document.getElementById("agree").checked=keepAgree;
     form.querySelectorAll("input").forEach(function(x){x.disabled=false});
     form.querySelectorAll(".opt").forEach(function(l){l.classList.remove("right","wrong")});
     form.querySelectorAll(".fb").forEach(function(f){f.hidden=true});

@@ -74,7 +74,7 @@ const Graduation: React.FC = () => {
                         <div className="inline-block mb-4 px-4 py-1.5 rounded-full border border-white/30 bg-white/10 backdrop-blur-sm">
                             <span className="text-sm font-medium tracking-wide text-gray-300">Cohort 1 · Class of 2026</span>
                         </div>
-                        <h1 className="text-4xl md:text-6xl lg:text-7xl font-bold tracking-tight mb-6">
+                        <h1 id="graduation-heading" className="text-4xl md:text-6xl lg:text-7xl font-bold tracking-tight [overflow-wrap:anywhere] mb-6">
                             Finalist <span className="bg-gradient-to-r from-indigo-400 to-purple-400 bg-clip-text text-transparent">Portfolios</span>
                         </h1>
                         <p className="text-gray-300 text-lg leading-relaxed">
@@ -82,54 +82,58 @@ const Graduation: React.FC = () => {
                         </p>
                     </div>
 
-                    <div className="flex justify-center gap-10 md:gap-16 mt-12">
+                    <div className="flex flex-wrap justify-center gap-x-10 gap-y-6 md:gap-x-16 mt-12">
                         {stats.map((stat) => (
                             <div key={stat.label} className="text-center">
                                 <div className="text-4xl md:text-5xl font-bold bg-gradient-to-r from-indigo-400 to-purple-400 bg-clip-text text-transparent">{stat.value}</div>
-                                <div className="text-sm tracking-wide text-gray-400 mt-1">{stat.label}</div>
+                                <div className="text-sm tracking-wide text-gray-300 mt-1">{stat.label}</div>
                             </div>
                         ))}
                     </div>
                 </div>
             </section>
 
-            <section className="pb-24">
+            <section className="pb-24" aria-labelledby="graduation-heading">
                 <div className="container mx-auto px-6">
-                    <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+                    <ul className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3 list-none m-0 p-0">
                         {finalists.map((finalist) => (
-                            <a
-                                key={finalist.name}
-                                href={finalist.url}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="group flex flex-col rounded-2xl border border-white/30 bg-white/5 overflow-hidden transition-all hover:bg-white/10 hover:border-white/50 hover:-translate-y-1"
-                            >
-                                <div className="relative aspect-[3/2] bg-white/5 overflow-hidden">
-                                    <img
-                                        src={shot(finalist.url)}
-                                        alt={`Screenshot of ${finalist.name}'s portfolio`}
-                                        loading="lazy"
-                                        width={900}
-                                        height={600}
-                                        className="w-full h-full object-cover object-top"
-                                    />
-                                    <div className="absolute top-3 left-3 w-10 h-10 rounded-full bg-black/70 backdrop-blur-sm border border-white/30 flex items-center justify-center text-sm font-bold">
-                                        {initials(finalist.name)}
+                            <li key={finalist.name} className="flex">
+                                {/* The link reads as name, school and role. The screenshot,
+                                    initials and hover hint are decorative and hidden. */}
+                                <a
+                                    href={finalist.url}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="group flex flex-col w-full rounded-2xl border border-white/30 bg-white/5 overflow-hidden transition-all hover:bg-white/10 hover:border-white/50 hover:-translate-y-1 motion-reduce:transition-none motion-reduce:hover:translate-y-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-black"
+                                >
+                                    <div className="relative aspect-[3/2] bg-white/5 overflow-hidden">
+                                        <img
+                                            src={shot(finalist.url)}
+                                            alt=""
+                                            loading="lazy"
+                                            width={900}
+                                            height={600}
+                                            className="w-full h-full object-cover object-top"
+                                        />
+                                        <div aria-hidden="true" className="absolute top-3 left-3 w-10 h-10 rounded-full bg-black/70 backdrop-blur-sm border border-white/30 flex items-center justify-center text-sm font-bold">
+                                            {initials(finalist.name)}
+                                        </div>
                                     </div>
-                                </div>
-                                <div className="p-5 flex flex-col flex-1">
-                                    <span className="text-xs font-medium tracking-wide text-indigo-300 mb-2 opacity-0 group-hover:opacity-100 transition-opacity">
-                                        View portfolio ↗
-                                    </span>
-                                    <h3 className="text-lg font-bold">{finalist.name}</h3>
-                                    <p className="text-sm text-gray-400">{finalist.institution}</p>
-                                    {finalist.role && (
-                                        <p className="text-sm text-gray-500 mt-2 leading-relaxed">{finalist.role}</p>
-                                    )}
-                                </div>
-                            </a>
+                                    <div className="p-5 flex flex-col flex-1">
+                                        <span aria-hidden="true" className="text-xs font-medium tracking-wide text-indigo-300 mb-2 opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 transition-opacity motion-reduce:transition-none">
+                                            View portfolio ↗
+                                        </span>
+                                        <h2 className="text-lg font-bold">{finalist.name}</h2>
+                                        <p className="text-sm text-gray-300">{finalist.institution}</p>
+                                        {finalist.role && (
+                                            <p className="text-sm text-gray-400 mt-2 leading-relaxed">{finalist.role}</p>
+                                        )}
+                                        <span className="sr-only">(opens in a new tab)</span>
+                                    </div>
+                                </a>
+                            </li>
                         ))}
-                    </div>
+                    </ul>
                 </div>
             </section>
 

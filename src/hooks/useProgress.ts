@@ -1,17 +1,20 @@
 
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 
 const STORAGE_KEY = 'ai_leaders_progress';
 
-export const useProgress = () => {
-    const [completedLessons, setCompletedLessons] = useState<string[]>([]);
-
-    useEffect(() => {
+const readStored = (): string[] => {
+    try {
         const stored = localStorage.getItem(STORAGE_KEY);
-        if (stored) {
-            setCompletedLessons(JSON.parse(stored));
-        }
-    }, []);
+        return stored ? JSON.parse(stored) : [];
+    } catch {
+        return [];
+    }
+};
+
+export const useProgress = () => {
+    // Read once on first render (no effect + second render needed).
+    const [completedLessons, setCompletedLessons] = useState<string[]>(readStored);
 
     const markLessonComplete = (lessonId: string) => {
         if (!completedLessons.includes(lessonId)) {

@@ -26,3 +26,8 @@ dist-ssr
 
 # Microgrants
 .microgrants/
+
+# Accessibility test build and reports
+dist-a11y
+playwright-report
+test-results

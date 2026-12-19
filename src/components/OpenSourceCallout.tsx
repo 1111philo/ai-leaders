@@ -52,19 +52,19 @@ const OpenSourceCallout: React.FC = () => {
                             href="https://join.slack.com/t/1111philo/shared_invite/zt-2gmnevnx3-qR6119iBjUFxS4BgP8wXzA"
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="group relative inline-flex items-center gap-2 bg-[#4A154B] text-white px-6 py-2.5 rounded-full text-sm font-bold transition-all hover:scale-105 active:scale-95 whitespace-nowrap"
+                            className="group relative inline-flex items-center gap-2 bg-[#4A154B] text-white px-6 py-2.5 rounded-full text-sm font-bold transition-all hover:scale-105 active:scale-95 motion-reduce:hover:scale-100 whitespace-nowrap focus:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-black"
                         >
                             <SlackIcon className="w-4 h-4 transition-transform group-hover:rotate-12" />
-                            <span>Join our Slack</span>
+                            <span>Join our Slack<span className="sr-only"> (opens in a new tab)</span></span>
                         </a>
                         <a
                             href="https://github.com/1111philo/plato"
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="group relative inline-flex items-center gap-2 bg-white text-black px-6 py-2.5 rounded-full text-sm font-bold transition-all hover:scale-105 active:scale-95 whitespace-nowrap"
+                            className="group relative inline-flex items-center gap-2 bg-white text-black px-6 py-2.5 rounded-full text-sm font-bold transition-all hover:scale-105 active:scale-95 motion-reduce:hover:scale-100 whitespace-nowrap focus:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-black"
                         >
                             <GithubIcon className="w-4 h-4 transition-transform group-hover:rotate-12" />
-                            <span>Star our GitHub</span>
+                            <span>Star our GitHub<span className="sr-only"> (opens in a new tab)</span></span>
                             <div className="absolute inset-0 rounded-full bg-white blur-md opacity-0 group-hover:opacity-20 transition-opacity"></div>
                         </a>
                     </div>

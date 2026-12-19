@@ -8,7 +8,7 @@ import ullLogo from '../assets/partner-ull.png';
 const Partners: React.FC = () => {
     const partners = [
         {
-            name: "University of Illinois Chicago",
+            name: "University of Illinois Chicago", logoText: "UIC",
             logo: uicLogo,
             url: "http://uic.edu/"
         },
@@ -18,7 +18,7 @@ const Partners: React.FC = () => {
             url: "https://wordpress.org"
         },
         {
-            name: "Louisiana Tech University",
+            name: "Louisiana Tech University", logoText: "LA Tech",
             logo: latechLogo,
             url: "https://www.latech.edu/"
         },
@@ -41,7 +41,8 @@ const Partners: React.FC = () => {
                                 href={partner.url}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                aria-label={`${partner.name} (opens in a new tab)`}
+                                // Start the name with the text shown in the logo so speech users can say it (WCAG 2.5.3).
+                                aria-label={`${partner.logoText ? `${partner.logoText}, ` : ''}${partner.name} (opens in a new tab)`}
                                 className="h-32 bg-white/[0.02] border border-white/30 rounded-xl flex items-center justify-center hover:bg-white/5 hover:border-white/40 transition-all duration-300 group p-8 focus:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-zinc-950"
                             >
                                 {/* Logo is decorative: the link's aria-label already names the partner. */}

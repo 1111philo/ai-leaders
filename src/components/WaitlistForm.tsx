@@ -1,5 +1,4 @@
-import React, { useState, useEffect } from 'react';
-import { motion } from 'framer-motion';
+import React, { useState, useEffect, useRef } from 'react';
 
 // Registration goes straight into the plato wait list. No API key: a key in a
 // static site is public, so this relies on the list being open in plato admin
@@ -16,6 +15,8 @@ type UserField = {
 };
 
 type Status = 'loading' | 'open' | 'closed' | 'unavailable' | 'done';
+
+type FormValues = { name: string; email: string; group: string; fieldValues: Record<string, string> };
 
 // These mirror plato's own checks (server/src/lib/waitlist.js and
 // user-fields.js), so people see the problem here instead of a generic
@@ -44,8 +45,20 @@ const isValidLink = (value: string) => {
 
 const fieldInputId = (f: UserField) => `waitlist-${f.id}`;
 
+// WCAG 1.3.5 (Identify Input Purpose): plato defines these questions, so map
+// the common ones to autocomplete tokens by type and label. Links (portfolio,
+// LinkedIn, GitHub) are the person's URLs.
+const autoCompleteFor = (f: UserField): string | undefined => {
+    if (isPhoneField(f)) return 'tel';
+    if (f.type === 'link') return /\b(company|employer|organi[sz]ation)\b/i.test(f.label) ? undefined : 'url';
+    if (f.type !== 'text') return undefined;
+    if (/\b(job title|title|position|role)\b/i.test(f.label)) return 'organization-title';
+    if (/\b(employer|company|organi[sz]ation)\b/i.test(f.label)) return 'organization';
+    return undefined;
+};
+
 const LABEL_CLASS = 'text-xs font-black uppercase tracking-widest text-zinc-300';
-const INPUT_CLASS = 'w-full bg-zinc-900 border border-zinc-600 rounded-xl px-5 py-4 text-white focus:outline-none focus:ring-2 focus:ring-white/40 transition-all font-medium aria-[invalid=true]:border-red-400';
+const INPUT_CLASS = 'w-full bg-zinc-900 border border-zinc-500 rounded-xl px-5 py-4 text-white focus:outline-none focus:ring-2 focus:ring-white/70 focus:border-white transition-all motion-reduce:transition-none font-medium aria-[invalid=true]:border-red-400';
 
 const ChevronIcon = () => (
     <div className="absolute right-5 top-1/2 -translate-y-1/2 pointer-events-none text-zinc-300">
@@ -57,7 +70,7 @@ const ChevronIcon = () => (
 
 const RequiredMark = () => (
     // aria-required already announces it, so screen readers skip the visible mark.
-    <span className="ml-2 normal-case tracking-normal font-medium text-zinc-400" aria-hidden="true">(required)</span>
+    <span className="ml-2 normal-case tracking-normal font-medium text-zinc-300" aria-hidden="true">(required)</span>
 );
 
 const FieldError: React.FC<{ id: string; message?: string }> = ({ id, message }) =>
@@ -75,6 +88,13 @@ const WaitlistForm: React.FC = () => {
     const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({}); // keyed by input id
     const [error, setError] = useState('');
     const [submitting, setSubmitting] = useState(false);
+    const doneRef = useRef<HTMLParagraphElement>(null);
+
+    // The form (and the button that had focus) is replaced by the confirmation.
+    // Move focus to the confirmation so it is announced and focus isn't lost.
+    useEffect(() => {
+        if (status === 'done') doneRef.current?.focus();
+    }, [status]);
 
     useEffect(() => {
         const getJson = (path: string) =>
@@ -92,25 +112,34 @@ const WaitlistForm: React.FC = () => {
             .catch(() => setStatus('unavailable'));
     }, []);
 
-    const clearFieldError = (id: string) =>
-        setFieldErrors(prev => {
-            if (!prev[id]) return prev;
-            const next = { ...prev };
-            delete next[id];
-            return next;
-        });
+    // The "Please fix…" summary is derived from the marked fields (see
+    // `banner` below), so its count stays true as they are fixed and it goes
+    // away with the last one (WCAG 3.3.1). `error` holds other problems.
+    const [showSummary, setShowSummary] = useState(false);
+
+    // A marked field is checked again as it is edited: its message goes away
+    // only once the value is actually valid. `patch` holds the new value,
+    // which isn't in state yet.
+    const recheckField = (id: string, patch: Partial<FormValues>) => {
+        if (!fieldErrors[id]) return;
+        const message = validate({ name, email, group, fieldValues, ...patch })[id];
+        const next = { ...fieldErrors };
+        if (message) next[id] = message;
+        else delete next[id];
+        setFieldErrors(next);
+    };
 
     // Errors in on-screen order, so focus lands on the first one.
-    const validate = (): Record<string, string> => {
+    const validate = (v: FormValues = { name, email, group, fieldValues }): Record<string, string> => {
         const errors: Record<string, string> = {};
-        if (!name.trim()) errors['waitlist-name'] = 'Please enter your name.';
-        if (!email.trim()) errors['waitlist-email'] = 'Please enter your email address.';
-        else if (!EMAIL_RE.test(email.trim())) errors['waitlist-email'] = 'Please enter a valid email address, like name@example.com.';
-        if (groups.length > 0 && !group) errors['waitlist-group'] = 'Please select your affiliation.';
+        if (!v.name.trim()) errors['waitlist-name'] = 'Please enter your name.';
+        if (!v.email.trim()) errors['waitlist-email'] = 'Please enter your email address.';
+        else if (!EMAIL_RE.test(v.email.trim())) errors['waitlist-email'] = 'Please enter a valid email address, like name@example.com.';
+        if (groups.length > 0 && !v.group) errors['waitlist-group'] = 'Please select your affiliation.';
 
         userFields.forEach(f => {
             const id = fieldInputId(f);
-            const value = (fieldValues[f.id] || '').trim();
+            const value = (v.fieldValues[f.id] || '').trim();
             if (!value) {
                 if (f.required) errors[id] = f.type === 'dropdown' ? `Please select your ${f.label.toLowerCase()}.` : `Please enter your ${f.label.toLowerCase()}.`;
             } else if (value.length > MAX_LENGTH[f.type]) {
@@ -126,18 +155,21 @@ const WaitlistForm: React.FC = () => {
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
+        if (submitting) return;
 
         const errors = validate();
         setFieldErrors(errors);
         const invalidIds = Object.keys(errors);
         if (invalidIds.length) {
-            setError(invalidIds.length === 1 ? 'Please fix the field marked below.' : `Please fix the ${invalidIds.length} fields marked below.`);
+            setError('');
+            setShowSummary(true);
             document.getElementById(invalidIds[0])?.focus();
             return;
         }
 
         setSubmitting(true);
         setError('');
+        setShowSummary(false);
         try {
             const customFields: Record<string, string> = {};
             Object.entries(fieldValues).forEach(([id, value]) => {
@@ -166,6 +198,11 @@ const WaitlistForm: React.FC = () => {
 
     // Shared accessibility wiring: marks the control invalid and points it at
     // its error message so screen readers read the message with the field.
+    const errorCount = Object.keys(fieldErrors).length;
+    const banner = showSummary && errorCount > 0
+        ? (errorCount === 1 ? 'Please fix the field marked below.' : `Please fix the ${errorCount} fields marked below.`)
+        : error;
+
     const errorProps = (id: string) => ({
         'aria-invalid': fieldErrors[id] ? true : undefined,
         'aria-describedby': fieldErrors[id] ? `${id}-error` : undefined,
@@ -180,7 +217,7 @@ const WaitlistForm: React.FC = () => {
             ...errorProps(id),
             onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
                 setFieldValues(prev => ({ ...prev, [f.id]: e.target.value }));
-                clearFieldError(id);
+                recheckField(id, { fieldValues: { ...fieldValues, [f.id]: e.target.value } });
             },
         };
 
@@ -200,9 +237,9 @@ const WaitlistForm: React.FC = () => {
         } else if (isPhoneField(f)) {
             control = <input type="tel" autoComplete="tel" className={INPUT_CLASS} {...common} />;
         } else if (f.type === 'link') {
-            control = <input type="url" inputMode="url" placeholder="https://" className={INPUT_CLASS} {...common} />;
+            control = <input type="url" inputMode="url" autoComplete={autoCompleteFor(f)} placeholder="https://" className={INPUT_CLASS} {...common} />;
         } else {
-            control = <input type="text" className={INPUT_CLASS} {...common} />;
+            control = <input type="text" autoComplete={autoCompleteFor(f)} className={INPUT_CLASS} {...common} />;
         }
 
         return (
@@ -222,7 +259,7 @@ const WaitlistForm: React.FC = () => {
         body = <p className="text-center text-zinc-300" role="status">Loading registration...</p>;
     } else if (status === 'done') {
         body = (
-            <p className="text-center text-lg text-white" role="status">
+            <p ref={doneRef} tabIndex={-1} className="text-center text-lg text-white focus:outline-none" role="status">
                 You're on the Cohort 2 Waitlist. We'll send you a weekly update until we're able to invite you into the Cohort.
             </p>
         );
@@ -233,9 +270,9 @@ const WaitlistForm: React.FC = () => {
     } else {
         body = (
             <form onSubmit={handleSubmit} noValidate>
-                {error && (
+                {banner && (
                     <div className="mb-8 rounded-xl border border-red-400/40 bg-red-500/10 p-4 text-red-200" role="alert">
-                        {error}
+                        {banner}
                     </div>
                 )}
 
@@ -244,14 +281,14 @@ const WaitlistForm: React.FC = () => {
                         <label htmlFor="waitlist-name" className={LABEL_CLASS}>Name<RequiredMark /></label>
                         <input id="waitlist-name" type="text" autoComplete="name" maxLength={200} aria-required="true"
                             {...errorProps('waitlist-name')}
-                            value={name} onChange={e => { setName(e.target.value); clearFieldError('waitlist-name'); }} className={INPUT_CLASS} />
+                            value={name} onChange={e => { setName(e.target.value); recheckField('waitlist-name', { name: e.target.value }); }} className={INPUT_CLASS} />
                         <FieldError id="waitlist-name" message={fieldErrors['waitlist-name']} />
                     </div>
                     <div className="space-y-3">
                         <label htmlFor="waitlist-email" className={LABEL_CLASS}>Email Address<RequiredMark /></label>
                         <input id="waitlist-email" type="email" autoComplete="email" maxLength={200} aria-required="true"
                             {...errorProps('waitlist-email')}
-                            value={email} onChange={e => { setEmail(e.target.value); clearFieldError('waitlist-email'); }} className={INPUT_CLASS} />
+                            value={email} onChange={e => { setEmail(e.target.value); recheckField('waitlist-email', { email: e.target.value }); }} className={INPUT_CLASS} />
                         <FieldError id="waitlist-email" message={fieldErrors['waitlist-email']} />
                     </div>
                 </div>
@@ -262,7 +299,7 @@ const WaitlistForm: React.FC = () => {
                             <label htmlFor="waitlist-group" className={LABEL_CLASS}>Affiliation<RequiredMark /></label>
                             <div className="relative">
                                 <select id="waitlist-group" aria-required="true" {...errorProps('waitlist-group')} value={group}
-                                    onChange={e => { setGroup(e.target.value); clearFieldError('waitlist-group'); }}
+                                    onChange={e => { setGroup(e.target.value); recheckField('waitlist-group', { group: e.target.value }); }}
                                     className={`${INPUT_CLASS} appearance-none cursor-pointer pr-12`}>
                                     <option value="">Select your affiliation...</option>
                                     {groups.map(g => <option key={g} value={g}>{g}</option>)}
@@ -283,18 +320,20 @@ const WaitlistForm: React.FC = () => {
                         value={website} onChange={e => setWebsite(e.target.value)} />
                 </div>
 
+                {/* aria-disabled, not disabled: a focused button that becomes
+                    disabled drops focus to the page, so after an error the
+                    user would lose their place. handleSubmit ignores repeats. */}
                 <button
                     type="submit"
-                    disabled={submitting}
-                    className="group relative w-full font-black py-5 rounded-2xl border border-white/30 mt-4 text-xs tracking-[0.2em] uppercase overflow-hidden flex items-center justify-center transition-colors duration-300 cursor-pointer hover:bg-white hover:text-black disabled:cursor-wait disabled:opacity-70"
+                    aria-disabled={submitting || undefined}
+                    className="group relative w-full font-black py-5 rounded-2xl border border-white/30 mt-4 text-xs tracking-[0.2em] uppercase overflow-hidden flex items-center justify-center transition-colors duration-300 cursor-pointer hover:bg-white hover:text-black aria-disabled:cursor-wait aria-disabled:opacity-70 focus:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-black"
                 >
                     {/* A span, not a div: a div inside a button made VoiceOver
-                        announce the control as a group. */}
-                    <motion.span
+                        announce the control as a group. Static: it used to
+                        pulse forever (WCAG 2.2.2). */}
+                    <span
                         aria-hidden="true"
-                        className="absolute inset-0 z-0 block bg-blue-500/5 rounded-2xl blur-lg"
-                        animate={{ opacity: [0.2, 0.4, 0.2], scale: [0.98, 1.02, 0.98] }}
-                        transition={{ duration: 4, repeat: Infinity, ease: 'easeInOut' }}
+                        className="absolute inset-0 z-0 block bg-blue-500/10 rounded-2xl blur-lg"
                     />
                     <span className="relative z-10 flex items-center justify-center gap-3">
                         {submitting ? 'Registering...' : 'Register'}

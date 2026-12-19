@@ -33,7 +33,6 @@ const About: React.FC = () => {
                                 href="https://philosophers.group/ai-leaders-final-course-job-search-feedback-loop/"
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                aria-label="Job Placement — conquer the job placement feedback loop to make a career move (opens in a new tab)"
                                 className="group flex items-start gap-4 p-4 mt-4 border border-indigo-400/50 rounded-lg bg-gradient-to-r from-indigo-500/20 to-purple-500/20 transition-all hover:border-indigo-400 hover:from-indigo-500/30 hover:to-purple-500/30 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400 focus-visible:ring-offset-2 focus-visible:ring-offset-black"
                             >
                                 <div>
@@ -42,6 +41,7 @@ const About: React.FC = () => {
                                     </h3>
                                     <p className="text-sm text-gray-300">
                                         Conquer the job placement feedback loop to make a career move.
+                                        <span className="sr-only"> (opens in a new tab)</span>
                                     </p>
                                 </div>
                                 <span
