@@ -93,17 +93,18 @@ these methods:
    - Page titles: present and unique.
    - Language, one `h1`, and no skipped heading levels.
    - Reflow at 320 CSS px.
-   - WCAG 1.4.12 text-spacing overrides at 320 px, checked for clipped text.
+   - WCAG 1.4.12 text-spacing overrides at 320 px, checked for text clipped horizontally or vertically.
    - Route-change scroll position and focus.
    - Same-page link focus, the skip link, and the mobile menu (Escape, overflow at 320x256, Tab past the end).
    - Hover submenu dismissal.
-   - Focused controls hidden under the fixed nav, found by walking backwards with Shift+Tab.
+   - Focused controls hidden under the fixed nav, found by walking backwards with Shift+Tab, with smooth scrolling on and at 320x256.
    - Focus outline in forced-colours mode.
    - Each form state and its focus and announcement targets.
    - Animations still running after 5 seconds, with and without reduced motion.
    - PDF structure.
 
-   170 tests run on every pull request (`.github/workflows/accessibility.yml`).
+   192 tests run on every pull request (`.github/workflows/accessibility.yml`). The suite itself is
+   type-checked in CI (`npm run typecheck:tests`).
 3. **Contrast measurement in the browser.** Colours are computed after the oklch
    colours are resolved, against the real background. This covers the pairs from R4 and the new colours.
 4. **Independent multi-method audit of the baseline.** Six agents, each using one
@@ -111,13 +112,13 @@ these methods:
    screen-reader proxy, code review by success criterion, and documents. Each finding was then
    adversarially re-checked, and a completeness critic reviewed the whole. This found
    issues the December 18 review did not list.
-5. **Independent post-fix verification of the fixed build.** Four agents: a keyboard walk at
+5. **Independent post-fix verification of the fixed build.** Five agents: a keyboard walk at
    desktop, phone and a 400% zoom proxy; visual checks (reflow, real CSS zoom, text spacing, contrast, motion and
    forced colours); semantics and accessibility-tree inspection; and a code review of the
-   full diff for regressions. Each finding was then adversarially re-checked, and a completeness critic reviewed the whole.
+   full diff for regressions; and a check of the static orientation page and the PDF. Each finding was then adversarially re-checked, and a completeness critic reviewed the whole.
 6. **PDF checks.**
    - pdf-lib structure checks (title, `/Lang`, `MarkInfo`, `DisplayDocTitle`, heading order, lists, figure alt text).
-   - [veraPDF](https://verapdf.org/) 1.28.2 with the PDF/UA-1 profile.
+   - [veraPDF](https://verapdf.org/) 1.28.2 with the PDF/UA-1 profile, also run as a separate CI job (`tests/verapdf/pom.xml`).
    - `pdfinfo`, plus a page-by-page render comparison to confirm the PDF looks the same as before.
 7. **Live comparison.** The same checks were run read-only against https://ai-leaders.org.
    No forms were submitted on the live site.
@@ -172,8 +173,8 @@ Notes on the spot checks in the request:
 
 ### Regression suite
 
-`npm run test:a11y`: 170 tests, all passing on the fixed build in Chromium. `npx tsc -b`
-passes. `npm run lint` reports 2 errors that already existed at baseline, both outside this change
+`npm run test:a11y`: 192 tests, all passing on the fixed build in Chromium. `npx tsc -b` and
+`npm run typecheck:tests` pass. veraPDF 1.28.2 reports PASS for the syllabus PDF on PDF/UA-1. `npm run lint` reports 2 errors that already existed at baseline, both outside this change
 (`Layout.tsx` setState inside an effect, and `services/ai.ts` `any`).
 
 <!-- AUDIT-RESULTS -->
@@ -211,7 +212,13 @@ Each change is listed against the December 18 review item (R1–R9) or as **new*
 | New: report course map (1.4.12) | With text-spacing overrides, the lesson, objective and artifact counts no longer spill into the next card. | `Report.css` |
 | New: submenu focus (2.4.7) | Desktop submenu links show a 2 px focus ring; before, focus showed only as a 1.21:1 background tint. | `Layout.tsx` |
 | New, advisory: targets (2.5.8) | Submenu toggles and the Slack and GitHub icons are at least 24 px. The Slack icon no longer fades to dark purple on hover. | `Layout.tsx` |
-| Tooling | Playwright and axe regression suite (`tests/a11y`), CI workflow, `build:a11y` and `build:syllabus-pdf` scripts, lint fixes in touched files. | `playwright.config.ts`, `.github/workflows/accessibility.yml`, `package.json` |
+| New: regressions caught in verification (2.4.7, 2.4.3) | The hero call-to-action buttons lost their focus ring (the press animation's inline shadow overrode it); they now use an outline. Same-page section links in the mobile menu focused the section without scrolling; they now scroll after the menu closes. | `HeroCta.tsx`, `Layout.tsx` |
+| New: syllabus structure (1.3.1) | The syllabus modules are headings with lesson lists, in the HTML and the PDF. PDF list items wrap their content in `LBody`, and the module bookmarks read "Module N: Title". | `report.html`, `Report.css`, `scripts/pdf-ua-fixups.mjs`, PDF |
+| New: report charts (1.4.11) | Chart segments and legend swatches have a light outline, so neutral parts meet 3:1; the legend shows counts. | `Report.css`, `report.html` |
+| New: orientation follow-ups (4.1.3, 3.3.2, 1.4.3) | The channel-copy fallback really selects the name it says it selected. The email copy button's label comes back after a failed copy. The name field shows "(required)" and is kept on quiz retake. The dark-mode placeholder meets 4.5:1. | `public/orientation/index.html` |
+| New: smaller follow-ups (4.1.2, 4.1.3, 2.4.7, 2.5.8 advisory) | `aria-controls` is set only while the mobile menu exists. After passing an assessment, screen-reader users hear what to do next. The tutor status pulses only while loading. The collapsed syllabus can scroll its last line clear of the fade. Desktop nav targets no longer overlap at tablet widths. | `Layout.tsx`, `LessonAssessment.tsx`, `LessonChat.tsx`, `Report.css` |
+| New: code-review follow-ups (3.3.1, robustness) | The "Please fix…" summary goes away once every marked field is fixed. A malformed URL fragment no longer crashes the page. The scroll-clear-of-the-nav nudge runs for keyboard focus only, so it cannot move a target out from under a mouse click. The PDF post-processor's tokenizer no longer hangs on unusual content streams. | `InquiryForm.tsx`, `WaitlistForm.tsx`, `Layout.tsx`, `scripts/pdf-ua-fixups.mjs` |
+| Tooling | Playwright and axe regression suite (`tests/a11y`, type-checked with `tsconfig.tests.json`), CI workflow with a veraPDF job, `build:a11y` and `build:syllabus-pdf` scripts, lint fixes in touched files. | `playwright.config.ts`, `.github/workflows/accessibility.yml`, `package.json` |
 
 ## Remaining issues
 
@@ -229,7 +236,11 @@ verification; each needs a decision, a content change or a check we couldn't do 
 | Home hero tagline "Connect to Living-Wage Careers." is an `h2` with no section under it | Best practice, not a failure. | Content and design decision. |
 | Fixed nav takes about a third of the screen at 400% zoom | Not a 1.4.10 failure (no content lost) but tiring at high zoom. | Low-vision user test; consider a nav that hides when you scroll. |
 | Orientation hero says "five stops" while the stepper has six | Content accuracy | Content owner to fix the wording. |
-| AI tutor chat has a fixed 600 px height | With text-only enlargement to 200% the message area gets small. Page zoom reflows correctly. | Optional: use a viewport-relative height. |
+| AI tutor chat height | Now capped to the window height (`min(600px, 100vh - 8rem)`), so the input stays reachable on short windows. With text-only enlargement to 200% the message area still gets small. Page zoom reflows correctly. | Low-vision user test. |
+| Syllabus PDF: list items have no `Lbl`, and its URLs are plain text, not link annotations | veraPDF passes; PDF/UA allows lists without labels, and the printed URLs are readable. A reader can't follow them as links. | Specialist PDF review; add link annotations if people need to follow them from the PDF. |
+| Back/forward navigation keeps focus where the browser leaves it | By design: on back/forward we let the browser restore the scroll position and move focus to the `h1`, which can be out of view. | Screen-reader and keyboard test; decide whether to keep the scroll position or the heading in view. |
+| Orientation "eyebrow" labels above headings (for example "Stop 2") are separate text, not part of the heading | Not a failure; screen readers hear them just before the heading. | Content decision; screen-reader test. |
+| Orientation copy buttons briefly change their visible label to "Copied" | While the label shows "Copied", the accessible name still starts with "Copy" (2.5.3). It lasts about 2 seconds (4 seconds after a failed copy), and a status message announces the result. | Speech-input test. |
 | Deep links (for example `/partners`) return HTTP status 404 on GitHub Pages | The deploy copies `index.html` to `404.html`, so the app renders correctly but with a 404 status. Not a WCAG issue; it affects link checkers, search engines and some monitoring tools. | Consider a host that supports SPA rewrites, or prerendered routes. |
 | 2 lint errors | They predate this branch and sit in code this branch doesn't change for accessibility (`Layout.tsx` setState in an effect, `services/ai.ts` `any`). | Separate clean-up. |
 
@@ -277,5 +288,12 @@ npm run build && npm run build:syllabus-pdf
 npx playwright test pdf.spec.ts
 ```
 
-For PDF/UA, run [veraPDF](https://verapdf.org/) with the `ua1` profile. The suite checks
-the PDF structure itself but does not run veraPDF.
+For PDF/UA, run [veraPDF](https://verapdf.org/) with the `ua1` profile. CI does this in the
+`pdf-ua` job; locally (Java 17 and Maven):
+
+```bash
+mvn -q -f tests/verapdf/pom.xml dependency:copy-dependencies -DoutputDirectory=lib
+java -cp 'tests/verapdf/lib/*' org.verapdf.apps.GreenfieldCliWrapper --flavour ua1 --format text public/ai-leaders-cohort-2-syllabus.pdf
+```
+
+To type-check the test suite: `npm run typecheck:tests`.
