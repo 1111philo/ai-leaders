@@ -13,7 +13,7 @@ const SlackIcon = ({ className }: { className?: string }) => (
 
 const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
     const [isScrolled, setIsScrolled] = useState(false);
-    const [activeSection, setActiveSection] = useState<string>('');
+    const [active, setActive] = useState({ path: '', id: '' });
     const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
     const menuButtonRef = useRef<HTMLButtonElement>(null);
     // Which desktop submenu is showing. Driven by state rather than CSS
@@ -46,41 +46,42 @@ const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
         return () => observer.disconnect();
     }, []);
 
+    const location = useLocation();
+    const activeSection = active.path === location.pathname ? active.id : '';
+
     useEffect(() => {
         const handleScroll = () => {
             setIsScrolled(window.scrollY > 20);
         };
-
-        const observerOptions = {
-            root: null,
-            rootMargin: '-40% 0px -40% 0px',
-            threshold: 0
-        };
-
-        const observerCallback = (entries: IntersectionObserverEntry[]) => {
-            entries.forEach((entry) => {
-                if (entry.isIntersecting) {
-                    setActiveSection(entry.target.id);
-                }
-            });
-        };
-
-        const observer = new IntersectionObserver(observerCallback, observerOptions);
-        const sections = ['about', 'faq', 'apply', 'offer', 'platform', 'case-study', 'process', 'connect', 'benefits', 'requirements'];
-
-        sections.forEach((id) => {
-            const el = document.getElementById(id);
-            if (el) observer.observe(el);
-        });
-
         window.addEventListener('scroll', handleScroll);
-        return () => {
-            window.removeEventListener('scroll', handleScroll);
-            observer.disconnect();
-        };
+        return () => window.removeEventListener('scroll', handleScroll);
     }, []);
 
-    const location = useLocation();
+    // Track which of this page's sections is in the middle of the viewport, so
+    // the submenu can mark it. Re-run on every route change: each page has its
+    // own sections, and an id like "connect" exists on more than one page. The
+    // marker is keyed to the path it was measured on, so it never carries over
+    // to another page (WCAG 1.3.1, 4.1.2).
+    useEffect(() => {
+        const path = location.pathname;
+        const sections = ['about', 'faq', 'apply', 'offer', 'platform', 'case-study', 'process', 'connect', 'benefits', 'requirements']
+            .map((id) => document.getElementById(id))
+            .filter((el): el is HTMLElement => el !== null);
+        const visible = new Set<string>();
+
+        const observer = new IntersectionObserver((entries) => {
+            entries.forEach((entry) => {
+                if (entry.isIntersecting) visible.add(entry.target.id);
+                else visible.delete(entry.target.id);
+            });
+            // The first section (in page order) crossing the middle band, or none.
+            const current = sections.find((el) => visible.has(el.id));
+            setActive({ path, id: current?.id ?? '' });
+        }, { root: null, rootMargin: '-40% 0px -40% 0px', threshold: 0 });
+
+        sections.forEach((el) => observer.observe(el));
+        return () => observer.disconnect();
+    }, [location.pathname]);
 
     // Close the mobile menu whenever the route or hash changes.
     useEffect(() => {
@@ -110,14 +111,19 @@ const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
     // backwards). Nudge the page so the focused element clears the nav
     // (WCAG 2.4.7; 2.4.11 in WCAG 2.2).
     useEffect(() => {
+        // Keyboard focus only: nudging on a mouse click or tap would move the
+        // target from under the pointer and swallow the click (or break a text
+        // selection). :focus-visible alone can't tell, because text fields
+        // match it on mouse focus too, so track the last input modality.
+        let pointerActive = false;
+        const onPointerDown = () => { pointerActive = true; };
+        const onKeyDown = () => { pointerActive = false; };
         const onFocusIn = (e: FocusEvent) => {
             const el = e.target as HTMLElement | null;
             const bar = navBarRef.current;
             if (!el || !bar || el === document.body || el.closest('nav')) return;
             if (getComputedStyle(el).position === 'fixed') return; // e.g. the skip link
-            // Keyboard focus only: nudging on a mouse click would move the target
-            // from under the pointer and swallow the click.
-            if (!el.matches(':focus-visible')) return;
+            if (pointerActive || !el.matches(':focus-visible')) return;
             const navBottom = bar.getBoundingClientRect().bottom;
             const rect = el.getBoundingClientRect();
             if (rect.height === 0 || rect.top >= navBottom) return;
@@ -126,8 +132,14 @@ const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
             if (rect.height > window.innerHeight - navBottom) return;
             window.scrollBy({ top: rect.top - navBottom - 12, behavior: 'instant' });
         };
+        document.addEventListener('pointerdown', onPointerDown, true);
+        document.addEventListener('keydown', onKeyDown, true);
         document.addEventListener('focusin', onFocusIn);
-        return () => document.removeEventListener('focusin', onFocusIn);
+        return () => {
+            document.removeEventListener('pointerdown', onPointerDown, true);
+            document.removeEventListener('keydown', onKeyDown, true);
+            document.removeEventListener('focusin', onFocusIn);
+        };
     }, []);
 
     // A submenu opened by hovering must be dismissible without moving the
@@ -253,7 +265,7 @@ const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
                     if (isMobileMenuOpen && next && !e.currentTarget.contains(next)) setIsMobileMenuOpen(false);
                 }}
                 className={`fixed w-full z-50 transition-all duration-300 ${isScrolled ? 'bg-black/80 backdrop-blur-md border-b border-white/30' : 'bg-transparent'}`}>
-                <div ref={navBarRef} className="container mx-auto px-4 md:px-6 py-4 flex justify-between items-center gap-4">
+                <div ref={navBarRef} className="container mx-auto px-4 md:px-6 py-4 flex justify-between items-center gap-1 md:gap-4">
                     <Link to="/" className="text-xl md:text-2xl font-bold tracking-tighter cursor-pointer" onClick={() => window.scrollTo({ top: 0, behavior: scrollBehavior() })}>AI LEADERS</Link>
                     <ul className="hidden md:flex space-x-8 text-sm font-medium list-none m-0 p-0">
                         {primaryNav.map((item) => (

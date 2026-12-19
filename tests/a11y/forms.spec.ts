@@ -72,6 +72,25 @@ for (const form of INQUIRY_FORMS) {
             await expect(page.locator('#connect [aria-invalid="true"]')).toHaveCount(0);
         });
 
+        test('the error summary counts the fields still marked, and editing alone does not clear one', async ({ page }) => {
+            await page.goto(`${form.path}#connect`);
+            await settle(page);
+            await page.getByRole('button', { name: form.submit }).click();
+            const summary = page.getByRole('alert');
+            await expect(summary).toHaveText('Please fix the 4 fields marked below.');
+            await page.getByLabel(form.fields[0].label).fill(form.fields[0].value);
+            await expect(summary).toHaveText('Please fix the 3 fields marked below.');
+            // Still not an email address: the field stays marked, with the reason.
+            const email = page.locator('#email');
+            await email.fill('bad');
+            await expect(email).toHaveAttribute('aria-invalid', 'true');
+            await expect(page.locator('#email-error')).toContainText('valid email address');
+            await expect(summary).toHaveText('Please fix the 3 fields marked below.');
+            await email.fill('ok@example.com');
+            await expect(email).not.toHaveAttribute('aria-invalid', /.*/);
+            await expect(summary).toHaveText('Please fix the 2 fields marked below.');
+        });
+
         test('an invalid email is explained', async ({ page }) => {
             await page.goto(`${form.path}#connect`);
             await settle(page);
@@ -115,6 +134,27 @@ test.describe('home waitlist form', () => {
         await page.locator('#waitlist-status').selectOption('Graduate');
         await expect(page.locator('#apply [aria-invalid="true"]')).toHaveCount(0);
         await expect(page.getByText(/Please fix the/)).toHaveCount(0);
+    });
+
+    test('a marked field stays marked until its value is valid, and the count follows', async ({ page }) => {
+        await page.goto('/#apply');
+        await settle(page);
+        await page.locator('#waitlist-name').fill('Ada Lovelace');
+        await page.locator('#waitlist-email').fill('bad');
+        await page.getByRole('button', { name: 'Register', exact: true }).click();
+        const summary = page.getByRole('alert');
+        const marked = await page.locator('#apply [aria-invalid="true"]').count();
+        expect(marked).toBeGreaterThan(1);
+        await expect(summary).toHaveText(`Please fix the ${marked} fields marked below.`);
+        const email = page.locator('#waitlist-email');
+        await email.fill('bad2');
+        await expect(email).toHaveAttribute('aria-invalid', 'true');
+        await expect(page.locator('#waitlist-email-error')).toContainText('valid email address');
+        await expect(summary).toHaveText(`Please fix the ${marked} fields marked below.`);
+        await email.fill('ada@example.com');
+        await expect(email).not.toHaveAttribute('aria-invalid', /.*/);
+        const left = marked - 1;
+        await expect(summary).toHaveText(left === 1 ? 'Please fix the field marked below.' : `Please fix the ${left} fields marked below.`);
     });
 
     test('inputs identify their purpose with autocomplete', async ({ page }) => {
@@ -215,8 +255,16 @@ test.describe('lesson assessment', () => {
         await page.getByLabel('Ask the AI tutor a question').press('Enter');
         await expect(log).toContainText('mock response');
         // Tutor replies are rendered as markdown, not read out as raw symbols.
-        await expect(log.locator('strong', { hasText: 'mock' })).toHaveCount(1);
+        await expect(log.locator('strong', { hasText: /^mock$/ })).toHaveCount(1);
         await expect(log).not.toContainText('**');
+        await expect(log).not.toContainText('##');
+        // A heading in a reply must not enter the page outline (WCAG 1.3.1).
+        await expect(log.locator('h1, h2, h3, h4, h5, h6')).toHaveCount(0);
+        await expect(log.locator('strong', { hasText: 'Mock reply' })).toHaveCount(1);
+        // Inline code is shown without decorative backticks, which would be read.
+        const code = log.locator('code', { hasText: 'VITE_DISABLE_GEMINI' });
+        const marks = await code.evaluate((el) => [getComputedStyle(el, '::before').content, getComputedStyle(el, '::after').content]);
+        for (const m of marks) expect(m === 'none' || m === 'normal' || m === '""').toBe(true);
         // Focus stays in the question field, ready for the next question.
         await expect(page.getByLabel('Ask the AI tutor a question')).toBeFocused();
         expect(await page.evaluate(() => window.scrollY)).toBe(0);
@@ -252,6 +300,54 @@ test('orientation channel copy fallback really selects the channel name it annou
     await chan.click();
     await expect.poll(() => page.evaluate(() => getSelection()?.toString())).toBe(name);
     await expect(page.locator('#srStatus')).toContainText('is selected');
+    // The selection lasts until the person moves on, not just a few seconds.
+    await page.waitForTimeout(5000);
+    expect(await page.evaluate(() => getSelection()?.toString())).toBe(name);
+    await expect(chan).toBeFocused();
+});
+
+test('orientation copy buttons always show text that is part of their name', async ({ page }) => {
+    await page.addInitScript(() => {
+        Object.defineProperty(navigator, 'clipboard', { value: { writeText: () => Promise.resolve() } });
+    });
+    await page.goto('/orientation/');
+    await page.waitForLoadState('networkidle');
+    const chan = page.locator('.chan').first();
+    const name = (await chan.getAttribute('data-chan'))!;
+    await chan.evaluate((el) => el.closest('[hidden]')?.removeAttribute('hidden'));
+    const shownInName = () => chan.evaluate((el) =>
+        (el.getAttribute('aria-label') ?? '').toLowerCase().includes((el.textContent ?? '').trim().toLowerCase()));
+    // Two quick presses used to leave the button stuck on "Copied" (WCAG 2.5.3).
+    await chan.click();
+    expect(await shownInName()).toBe(true);
+    await chan.click();
+    expect(await shownInName()).toBe(true);
+    await expect(chan).toHaveText(name, { timeout: 4000 });
+    await expect(chan).toHaveAttribute('aria-label', `Copy channel name ${name}`);
+    const email = page.locator('#copyEmail');
+    await email.evaluate((el) => el.closest('[hidden]')?.removeAttribute('hidden'));
+    await email.click();
+    await expect(email).toHaveText('Copied');
+    expect(await email.evaluate((el) => (el.getAttribute('aria-label') ?? '').includes('Copied'))).toBe(true);
+    await expect(email).toHaveText('Copy address', { timeout: 4000 });
+});
+
+test('the orientation quiz fits its card at 320px', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 640 });
+    await page.goto('/orientation/');
+    await page.waitForLoadState('networkidle');
+    await page.locator('.steps button').last().click(); // the quiz stop
+    await expect(page.locator('#quiz')).toBeVisible();
+    // A wider font (e.g. a fallback when the web font doesn't load) widens the
+    // name field's intrinsic size; the card must still contain it.
+    await page.addStyleTag({ content: '#pname { font-size: 24px !important; }' });
+    const box = await page.evaluate(() => {
+        const card = document.getElementById('quiz')!.closest('.panel')!.getBoundingClientRect();
+        const items = Array.from(document.querySelectorAll('#quiz, #pname, #quiz fieldset')).map((e) => e.getBoundingClientRect());
+        return { cardRight: card.right, maxRight: Math.max(...items.map((r) => r.right)) };
+    });
+    expect(box.cardRight).toBeGreaterThan(0);
+    expect(box.maxRight).toBeLessThanOrEqual(box.cardRight);
 });
 
 test('retaking the orientation quiz keeps the name already entered', async ({ page }) => {

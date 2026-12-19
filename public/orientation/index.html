@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Figtree:wght@400;500;600;700&family=JetBrains+Mono:wght@500&display=swap">
 <style>
-/* Layout: black welcome band, then one centered card that steps through five orientation stops, ending in a graded quiz and a screenshot-ready score card. */
+/* Layout: black welcome band, then one centered card that steps through five orientation stops plus a sixth, the graded quiz and a screenshot-ready score card. */
 :root{
   --bg:#FFFFFF; --surface:#FFFFFF; --soft:#F4F3F6; --ink:#0B0B0D; --muted:#5A5862; --line:#E2E1E6; --field-line:#8A8893;
   --purple:#6A2BD9; --purple-text:#5B21C8; --purple-soft:#F1EBFC; --blue:#6A2BD9; --lime:#C4F135; --lime-ink:#1B2104;
@@ -62,7 +62,7 @@ p{margin:0}
 .sr-only{position:absolute!important;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
 [tabindex="-1"]:focus:not(:focus-visible){outline:none}
 
-.panel{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:clamp(20px,4vw,36px);display:grid;gap:22px}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:clamp(20px,4vw,36px);display:grid;grid-template-columns:minmax(0,1fr);gap:22px}
 .panel-head{display:grid;gap:8px}
 .panel-head .eyebrow{color:var(--purple-text)}
 .panel-head h2{font-size:clamp(26px,4vw,36px);font-weight:800;letter-spacing:-.015em}
@@ -149,7 +149,7 @@ fieldset.q{margin:0;min-width:0}
 .namefield .req{font-weight:400;color:var(--muted)}
 .namefield input::placeholder{color:var(--muted);opacity:1}
 .namefield label{font-weight:700}
-.namefield input{font:500 16px var(--f-body);padding:12px 14px;border:1px solid var(--field-line);border-radius:10px;background:var(--surface);color:var(--ink)}
+.namefield input{min-width:0;font:500 16px var(--f-body);padding:12px 14px;border:1px solid var(--field-line);border-radius:10px;background:var(--surface);color:var(--ink)}
 .err{color:var(--bad);font-size:14.5px;font-weight:600}
 
 /* Try-again card */
@@ -252,7 +252,7 @@ fieldset.q{margin:0;min-width:0}
   <div class="wrap">
     <div class="eyebrow">AI Leaders · Orientation</div>
     <h1>Welcome, AI Leader.</h1>
-    <p>This is the short version of everything you need to know before you start. You'll get a tour of Slack and Plato in your live kick-off call. Work through the five stops, then take the quiz and send your score to your Plato coach.</p>
+    <p>This is the short version of everything you need to know before you start. You'll get a tour of Slack and Plato in your live kick-off call. Work through the five stops, then take the quiz (stop 6) and send your score to your Plato coach.</p>
     <p style="font-size:15px;color:rgba(255,255,255,.75)"><b style="color:#fff">Heads up:</b> this page doesn't save your progress. Plan to finish in one sitting, and screenshot your score before you close it.</p>
   </div>
 </header>
@@ -608,26 +608,44 @@ fieldset.q{margin:0;min-width:0}
     document.getElementById("portmsg").textContent=n===pcs.length?"That's the standard: all six, each with clear evidence of skill.":"";
   })});
 
+  /* Copy buttons. A temporary label ("Copied") also goes into the accessible
+     name, so what is shown is always part of what is read (2.5.3). The
+     original label is saved once, so quick repeat presses can't leave a
+     temporary label behind as the "original". */
+  function setLabel(btn,text,name){
+    if(!btn.hasAttribute("data-text")){btn.setAttribute("data-text",btn.textContent);btn.setAttribute("data-label",btn.getAttribute("aria-label")||"");}
+    clearTimeout(btn._restore);
+    btn.textContent=text;btn.setAttribute("aria-label",name);
+  }
+  function restoreLabel(btn){
+    clearTimeout(btn._restore);
+    if(!btn.hasAttribute("data-text")) return;
+    if(btn.textContent!==btn.getAttribute("data-text")) btn.textContent=btn.getAttribute("data-text");
+    btn.setAttribute("aria-label",btn.getAttribute("data-label"));
+  }
+  function flashLabel(btn,text,name,ms){setLabel(btn,text,name);btn._restore=setTimeout(function(){restoreLabel(btn)},ms);}
+
   /* Copy channel names */
   [].slice.call(document.querySelectorAll(".chan")).forEach(function(btn){
     btn.addEventListener("click",function(){
-      var name=btn.getAttribute("data-chan"), label=btn.textContent;
-      function done(t,say){btn.textContent=t;announce(say);setTimeout(function(){btn.textContent=label},1600);}
+      var name=btn.getAttribute("data-chan");
       function sel(){
-        // Change the label first: replacing the text afterwards would collapse
-        // the selection, and the announcement would no longer be true (4.1.3).
-        btn.textContent=name;var r=document.createRange();r.selectNodeContents(btn);var x=getSelection();x.removeAllRanges();x.addRange(r);
+        // The button's own text is the channel name: restore it, then select it.
+        // No timer touches the text afterwards, so the selection (and the
+        // announcement that it is selected) stays true until focus moves on.
+        restoreLabel(btn);
+        var r=document.createRange();r.selectNodeContents(btn);var x=getSelection();x.removeAllRanges();x.addRange(r);
         announce("Couldn't copy automatically. The channel name "+name+" is selected; copy it with your keyboard.");
-        setTimeout(function(){btn.textContent=label},4000);}
-      try{navigator.clipboard.writeText(name).then(function(){done("Copied","Copied "+name)},sel);}catch(e){sel();}
+      }
+      try{navigator.clipboard.writeText(name).then(function(){flashLabel(btn,"Copied","Copied channel name "+name,1600);announce("Copied "+name)},sel);}catch(e){sel();}
     });
   });
 
   /* Copy email */
   document.getElementById("copyEmail").addEventListener("click",function(){
     var btn=this, txt="help@ai-leaders.org";
-    function sel(){var r=document.createRange();r.selectNodeContents(document.getElementById("email"));var s=getSelection();s.removeAllRanges();s.addRange(r);btn.textContent="Selected, press copy";announce("Couldn't copy automatically. The address "+txt+" is selected; copy it with your keyboard.");setTimeout(function(){btn.textContent="Copy address"},4000);}
-    try{navigator.clipboard.writeText(txt).then(function(){btn.textContent="Copied";announce("Copied "+txt);setTimeout(function(){btn.textContent="Copy address"},1800)},sel);}catch(e){sel();}
+    function sel(){var r=document.createRange();r.selectNodeContents(document.getElementById("email"));var s=getSelection();s.removeAllRanges();s.addRange(r);flashLabel(btn,"Selected, press copy","Selected, press copy: address "+txt,4000);announce("Couldn't copy automatically. The address "+txt+" is selected; copy it with your keyboard.");}
+    try{navigator.clipboard.writeText(txt).then(function(){flashLabel(btn,"Copied","Copied address "+txt,1800);announce("Copied "+txt)},sel);}catch(e){sel();}
   });
 
   /* Quiz */

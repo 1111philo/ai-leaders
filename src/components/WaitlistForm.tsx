@@ -16,6 +16,8 @@ type UserField = {
 
 type Status = 'loading' | 'open' | 'closed' | 'unavailable' | 'done';
 
+type FormValues = { name: string; email: string; group: string; fieldValues: Record<string, string> };
+
 // These mirror plato's own checks (server/src/lib/waitlist.js and
 // user-fields.js), so people see the problem here instead of a generic
 // rejection after submitting.
@@ -110,31 +112,34 @@ const WaitlistForm: React.FC = () => {
             .catch(() => setStatus('unavailable'));
     }, []);
 
-    // Set while the error banner is the "Please fix…" validation summary, so it
-    // can be removed once every marked field is fixed (WCAG 3.3.1).
-    const isValidationSummary = useRef(false);
-    const clearFieldError = (id: string) => {
+    // The "Please fix…" summary is derived from the marked fields (see
+    // `banner` below), so its count stays true as they are fixed and it goes
+    // away with the last one (WCAG 3.3.1). `error` holds other problems.
+    const [showSummary, setShowSummary] = useState(false);
+
+    // A marked field is checked again as it is edited: its message goes away
+    // only once the value is actually valid. `patch` holds the new value,
+    // which isn't in state yet.
+    const recheckField = (id: string, patch: Partial<FormValues>) => {
         if (!fieldErrors[id]) return;
+        const message = validate({ name, email, group, fieldValues, ...patch })[id];
         const next = { ...fieldErrors };
-        delete next[id];
+        if (message) next[id] = message;
+        else delete next[id];
         setFieldErrors(next);
-        if (Object.keys(next).length === 0 && isValidationSummary.current) {
-            setError('');
-            isValidationSummary.current = false;
-        }
     };
 
     // Errors in on-screen order, so focus lands on the first one.
-    const validate = (): Record<string, string> => {
+    const validate = (v: FormValues = { name, email, group, fieldValues }): Record<string, string> => {
         const errors: Record<string, string> = {};
-        if (!name.trim()) errors['waitlist-name'] = 'Please enter your name.';
-        if (!email.trim()) errors['waitlist-email'] = 'Please enter your email address.';
-        else if (!EMAIL_RE.test(email.trim())) errors['waitlist-email'] = 'Please enter a valid email address, like name@example.com.';
-        if (groups.length > 0 && !group) errors['waitlist-group'] = 'Please select your affiliation.';
+        if (!v.name.trim()) errors['waitlist-name'] = 'Please enter your name.';
+        if (!v.email.trim()) errors['waitlist-email'] = 'Please enter your email address.';
+        else if (!EMAIL_RE.test(v.email.trim())) errors['waitlist-email'] = 'Please enter a valid email address, like name@example.com.';
+        if (groups.length > 0 && !v.group) errors['waitlist-group'] = 'Please select your affiliation.';
 
         userFields.forEach(f => {
             const id = fieldInputId(f);
-            const value = (fieldValues[f.id] || '').trim();
+            const value = (v.fieldValues[f.id] || '').trim();
             if (!value) {
                 if (f.required) errors[id] = f.type === 'dropdown' ? `Please select your ${f.label.toLowerCase()}.` : `Please enter your ${f.label.toLowerCase()}.`;
             } else if (value.length > MAX_LENGTH[f.type]) {
@@ -156,15 +161,15 @@ const WaitlistForm: React.FC = () => {
         setFieldErrors(errors);
         const invalidIds = Object.keys(errors);
         if (invalidIds.length) {
-            setError(invalidIds.length === 1 ? 'Please fix the field marked below.' : `Please fix the ${invalidIds.length} fields marked below.`);
-            isValidationSummary.current = true;
+            setError('');
+            setShowSummary(true);
             document.getElementById(invalidIds[0])?.focus();
             return;
         }
 
         setSubmitting(true);
         setError('');
-        isValidationSummary.current = false;
+        setShowSummary(false);
         try {
             const customFields: Record<string, string> = {};
             Object.entries(fieldValues).forEach(([id, value]) => {
@@ -193,6 +198,11 @@ const WaitlistForm: React.FC = () => {
 
     // Shared accessibility wiring: marks the control invalid and points it at
     // its error message so screen readers read the message with the field.
+    const errorCount = Object.keys(fieldErrors).length;
+    const banner = showSummary && errorCount > 0
+        ? (errorCount === 1 ? 'Please fix the field marked below.' : `Please fix the ${errorCount} fields marked below.`)
+        : error;
+
     const errorProps = (id: string) => ({
         'aria-invalid': fieldErrors[id] ? true : undefined,
         'aria-describedby': fieldErrors[id] ? `${id}-error` : undefined,
@@ -207,7 +217,7 @@ const WaitlistForm: React.FC = () => {
             ...errorProps(id),
             onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
                 setFieldValues(prev => ({ ...prev, [f.id]: e.target.value }));
-                clearFieldError(id);
+                recheckField(id, { fieldValues: { ...fieldValues, [f.id]: e.target.value } });
             },
         };
 
@@ -260,9 +270,9 @@ const WaitlistForm: React.FC = () => {
     } else {
         body = (
             <form onSubmit={handleSubmit} noValidate>
-                {error && (
+                {banner && (
                     <div className="mb-8 rounded-xl border border-red-400/40 bg-red-500/10 p-4 text-red-200" role="alert">
-                        {error}
+                        {banner}
                     </div>
                 )}
 
@@ -271,14 +281,14 @@ const WaitlistForm: React.FC = () => {
                         <label htmlFor="waitlist-name" className={LABEL_CLASS}>Name<RequiredMark /></label>
                         <input id="waitlist-name" type="text" autoComplete="name" maxLength={200} aria-required="true"
                             {...errorProps('waitlist-name')}
-                            value={name} onChange={e => { setName(e.target.value); clearFieldError('waitlist-name'); }} className={INPUT_CLASS} />
+                            value={name} onChange={e => { setName(e.target.value); recheckField('waitlist-name', { name: e.target.value }); }} className={INPUT_CLASS} />
                         <FieldError id="waitlist-name" message={fieldErrors['waitlist-name']} />
                     </div>
                     <div className="space-y-3">
                         <label htmlFor="waitlist-email" className={LABEL_CLASS}>Email Address<RequiredMark /></label>
                         <input id="waitlist-email" type="email" autoComplete="email" maxLength={200} aria-required="true"
                             {...errorProps('waitlist-email')}
-                            value={email} onChange={e => { setEmail(e.target.value); clearFieldError('waitlist-email'); }} className={INPUT_CLASS} />
+                            value={email} onChange={e => { setEmail(e.target.value); recheckField('waitlist-email', { email: e.target.value }); }} className={INPUT_CLASS} />
                         <FieldError id="waitlist-email" message={fieldErrors['waitlist-email']} />
                     </div>
                 </div>
@@ -289,7 +299,7 @@ const WaitlistForm: React.FC = () => {
                             <label htmlFor="waitlist-group" className={LABEL_CLASS}>Affiliation<RequiredMark /></label>
                             <div className="relative">
                                 <select id="waitlist-group" aria-required="true" {...errorProps('waitlist-group')} value={group}
-                                    onChange={e => { setGroup(e.target.value); clearFieldError('waitlist-group'); }}
+                                    onChange={e => { setGroup(e.target.value); recheckField('waitlist-group', { group: e.target.value }); }}
                                     className={`${INPUT_CLASS} appearance-none cursor-pointer pr-12`}>
                                     <option value="">Select your affiliation...</option>
                                     {groups.map(g => <option key={g} value={g}>{g}</option>)}

@@ -95,35 +95,43 @@ const InquiryForm: React.FC<InquiryFormProps> = ({
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [submitted, setSubmitted] = useState(false);
     const [errors, setErrors] = useState<Record<string, string>>({});
+    // formError is for problems that aren't about a field (security check,
+    // sending). The "Please fix…" summary is derived from the marked fields,
+    // so its count stays true as they are fixed and it goes away with the last
+    // one (WCAG 3.3.1).
     const [formError, setFormError] = useState('');
-    const isValidationSummary = useRef(false);
+    const [showSummary, setShowSummary] = useState(false);
     const [values, setValues] = useState<Record<string, string>>(() =>
         Object.fromEntries(fields.map((f) => [f.id, ''])));
 
     const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
         const { id, value } = e.target;
         setValues((prev) => ({ ...prev, [id]: value }));
-        if (errors[id]) {
+        // A marked field is checked again as it is edited: its message goes
+        // away only once the value is actually valid.
+        const field = fields.find((f) => f.id === id);
+        if (errors[id] && field) {
             const next = { ...errors };
-            delete next[id];
+            const message = fieldError(field, value);
+            if (message) next[id] = message;
+            else delete next[id];
             setErrors(next);
-            // Once every marked field is fixed, the "Please fix…" summary is no
-            // longer true, so remove it (WCAG 3.3.1).
-            if (Object.keys(next).length === 0 && isValidationSummary.current) {
-                setFormError('');
-        isValidationSummary.current = false;
-                isValidationSummary.current = false;
-            }
         }
+    };
+
+    const fieldError = (f: InquiryField, raw: string | undefined) => {
+        const value = (raw || '').trim();
+        if (!value) return f.missingMessage;
+        if (f.type === 'email' && !EMAIL_RE.test(value)) return f.invalidMessage || 'Please enter a valid email address.';
+        return undefined;
     };
 
     // Errors in on-screen order, so focus lands on the first one.
     const validate = () => {
         const next: Record<string, string> = {};
         fields.forEach((f) => {
-            const value = (values[f.id] || '').trim();
-            if (!value) next[f.id] = f.missingMessage;
-            else if (f.type === 'email' && !EMAIL_RE.test(value)) next[f.id] = f.invalidMessage || 'Please enter a valid email address.';
+            const message = fieldError(f, values[f.id]);
+            if (message) next[f.id] = message;
         });
         return next;
     };
@@ -136,12 +144,13 @@ const InquiryForm: React.FC<InquiryFormProps> = ({
         setErrors(newErrors);
         const invalidIds = Object.keys(newErrors);
         if (invalidIds.length > 0) {
-            setFormError(invalidIds.length === 1 ? 'Please fix the field marked below.' : `Please fix the ${invalidIds.length} fields marked below.`);
-            isValidationSummary.current = true;
+            setFormError('');
+            setShowSummary(true);
             document.getElementById(invalidIds[0])?.focus();
             return;
         }
 
+        setShowSummary(false);
         if (!executeRecaptcha) {
             setFormError("The security check hasn't loaded yet. Please wait a moment and try again. If it keeps happening, email help@ai-leaders.org.");
             return;
@@ -168,6 +177,11 @@ const InquiryForm: React.FC<InquiryFormProps> = ({
     };
 
     if (submitted) return <SuccessPanel heading={successHeading} message={successMessage} />;
+
+    const errorCount = Object.keys(errors).length;
+    const banner = showSummary && errorCount > 0
+        ? (errorCount === 1 ? 'Please fix the field marked below.' : `Please fix the ${errorCount} fields marked below.`)
+        : formError;
 
     const renderField = (f: InquiryField) => {
         const error = errors[f.id];
@@ -213,9 +227,9 @@ const InquiryForm: React.FC<InquiryFormProps> = ({
                 </div>
 
                 <form onSubmit={handleSubmit} noValidate className="bg-black border border-white/30 p-6 sm:p-10 rounded-3xl shadow-2xl relative overflow-hidden">
-                    {formError && (
+                    {banner && (
                         <div className="mb-8 rounded-xl border border-red-400/40 bg-red-500/10 p-4 text-red-200" role="alert">
-                            {formError}
+                            {banner}
                         </div>
                     )}
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-8 mb-10">

@@ -72,21 +72,28 @@ function initTestimonials(container: HTMLElement): () => void {
     // Slides the person changes themselves (buttons, dots, arrow keys) are
     // announced through a polite status region, whether or not the slideshow
     // is playing; automatic rotation is never announced (WCAG 4.1.3, 2.2.2).
-    function announce() {
+    let announceFrame = 0;
+    const text = (el: Element | null | undefined) => el?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
+    function announce(byUser: boolean) {
         if (!status) return;
-        const s = slides[i];
-        const tag = s.querySelector('.tm-tag')?.textContent?.trim() ?? '';
-        const quote = s.querySelector('blockquote')?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
-        const who = s.querySelector('figcaption')?.textContent?.trim() ?? '';
+        cancelAnimationFrame(announceFrame);
         status.textContent = '';
+        // Automatic rotation only clears it, so the region never describes a
+        // slide that is no longer shown.
+        if (!byUser) return;
+        const s = slides[i];
+        const tag = text(s.querySelector('.tm-tag'));
+        // Join paragraphs with a space: textContent would run them together.
+        const quote = Array.from(s.querySelectorAll('blockquote p')).map(text).join(' ') || text(s.querySelector('blockquote'));
+        const who = text(s.querySelector('figcaption'));
         // A fresh text node on the next frame, so repeating a slide is announced again.
-        requestAnimationFrame(() => { status.textContent = `Testimonial ${i + 1} of ${slides.length}: ${tag}. ${quote} ${who}`.trim(); });
+        announceFrame = requestAnimationFrame(() => { status.textContent = `Testimonial ${i + 1} of ${slides.length}: ${tag}. ${quote} ${who}`.trim(); });
     }
     function show(n: number, byUser = false) {
         i = (n + slides.length) % slides.length;
         render();
         schedule(dur(slides[i]));
-        if (byUser) announce();
+        announce(byUser);
     }
     function setPaused(p: boolean) {
         paused = p;
@@ -138,6 +145,7 @@ function initTestimonials(container: HTMLElement): () => void {
 
     return () => {
         clearTimeout(timer);
+        cancelAnimationFrame(announceFrame);
         prevBtn.removeEventListener('click', onPrev);
         nextBtn.removeEventListener('click', onNext);
         playBtn.removeEventListener('click', onPlay);

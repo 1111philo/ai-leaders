@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { PDFArray, PDFBool, PDFDict, PDFDocument, PDFName, PDFRef, PDFString, PDFHexString, PDFRawStream, decodePDFRawStream } from 'pdf-lib';
+import { PDFArray, PDFBool, PDFDict, PDFDocument, PDFName, PDFNumber, PDFRef, PDFString, PDFHexString, PDFRawStream, decodePDFRawStream } from 'pdf-lib';
 import { markUntaggedAsArtifact } from '../../scripts/pdf-ua-fixups.mjs';
 
 // The Cohort 2 syllabus PDF linked from /report. Title II covers conventional
@@ -151,4 +151,84 @@ test('the syllabus PDF bookmarks have readable titles', async () => {
     expect(titles).toContain('Module 0: Foundations');
     expect(titles.filter((t) => /^MODULE \d\S/.test(t))).toEqual([]);
     expect(titles.length).toBe(12); // H1, six H2s and five module H3s
+});
+
+/** Every structure element in the syllabus PDF, with the element that holds it. */
+async function structElements() {
+    const pdf = await PDFDocument.load(readFileSync(PDF_PATH), { updateMetadata: false });
+    const ctx = pdf.context;
+    const elements: { ref: PDFRef; dict: PDFDict; type: string }[] = [];
+    const seen = new Set<string>();
+    const visit = (k: unknown) => {
+        if (!(k instanceof PDFRef) || seen.has(k.toString())) return;
+        seen.add(k.toString());
+        const dict = ctx.lookup(k);
+        if (!(dict instanceof PDFDict)) return;
+        const s = dict.get(PDFName.of('S'));
+        if (s instanceof PDFName) elements.push({ ref: k, dict, type: s.decodeText() });
+        const kids = dict.get(PDFName.of('K'));
+        for (const kid of kids instanceof PDFArray ? kids.asArray() : [kids]) visit(kid);
+    };
+    const root = pdf.catalog.lookup(PDFName.of('StructTreeRoot'), PDFDict);
+    const top = root.get(PDFName.of('K'));
+    for (const k of top instanceof PDFArray ? top.asArray() : [top]) visit(k);
+    return { pdf, ctx, root, elements };
+}
+
+test('the module headings in the syllabus PDF have their words separated', async () => {
+    const { elements } = await structElements();
+    const headings = elements.filter((e) => e.type === 'H3').map((e) => text(e.dict.get(PDFName.of('ActualText'))));
+    expect(headings).toEqual([
+        'Module 0: Foundations', 'Module 1: AI Leadership', 'Module 2: WordPress', 'Module 3: Success Skills', 'Module 4: Job Placement',
+    ]);
+});
+
+test('marked content in list bodies resolves to the LBody that holds it', async () => {
+    // The structure parent tree maps each piece of page content back to its
+    // element (ISO 32000-1 14.7.4.4); it must follow content moved into LBody.
+    const { ctx, root, elements } = await structElements();
+    const parentTree = new Map<number, unknown>();
+    const walkTree = (node: unknown) => {
+        const dict = node instanceof PDFRef ? ctx.lookup(node) : node;
+        if (!(dict instanceof PDFDict)) return;
+        const nums = dict.lookup(PDFName.of('Nums'));
+        if (nums instanceof PDFArray) for (let i = 0; i + 1 < nums.size(); i += 2) parentTree.set((nums.lookup(i) as PDFNumber).asNumber(), nums.lookup(i + 1));
+        const kids = dict.lookup(PDFName.of('Kids'));
+        if (kids instanceof PDFArray) kids.asArray().forEach(walkTree);
+    };
+    walkTree(root.get(PDFName.of('ParentTree')));
+    let checked = 0;
+    for (const body of elements.filter((e) => e.type === 'LBody')) {
+        const kids = body.dict.get(PDFName.of('K'));
+        const pageRef = body.dict.get(PDFName.of('Pg'));
+        for (const kid of kids instanceof PDFArray ? kids.asArray() : [kids]) {
+            if (!(kid instanceof PDFNumber)) continue;
+            const pageDict = ctx.lookup(pageRef as PDFRef, PDFDict);
+            const entry = parentTree.get((pageDict.lookup(PDFName.of('StructParents')) as PDFNumber).asNumber());
+            expect(entry).toBeInstanceOf(PDFArray);
+            expect((entry as PDFArray).get(kid.asNumber())?.toString()).toBe(body.ref.toString());
+            checked++;
+        }
+    }
+    expect(checked).toBeGreaterThan(0);
+});
+
+test('no text in the syllabus PDF maps to private-use characters', async () => {
+    // A glyph mapped to the Private Use Area is unreadable to assistive
+    // technology ("≤12" was read as "12").
+    const pdf = await PDFDocument.load(readFileSync(PDF_PATH), { updateMetadata: false });
+    const offenders: string[] = [];
+    for (const [index, page] of pdf.getPages().entries()) {
+        const fonts = page.node.Resources()?.lookup(PDFName.of('Font'));
+        if (!(fonts instanceof PDFDict)) continue;
+        for (const [name, ref] of fonts.entries()) {
+            const font = pdf.context.lookup(ref);
+            const cmap = font instanceof PDFDict ? font.lookup(PDFName.of('ToUnicode')) : undefined;
+            if (!(cmap instanceof PDFRawStream)) continue;
+            const src = Buffer.from(decodePDFRawStream(cmap).decode()).toString('latin1');
+            const pua = [...src.matchAll(/<([0-9A-Fa-f]{4})>/g)].map((m) => parseInt(m[1], 16)).filter((u) => u >= 0xe000 && u <= 0xf8ff);
+            if (pua.length) offenders.push(`page ${index + 1} ${name.decodeText()}: ${pua.map((u) => u.toString(16)).join(', ')}`);
+        }
+    }
+    expect(offenders).toEqual([]);
 });

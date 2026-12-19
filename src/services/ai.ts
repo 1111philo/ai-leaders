@@ -21,7 +21,7 @@ export const chatWithLesson = async (
 ): Promise<string> => {
     if (import.meta.env.VITE_DISABLE_GEMINI === 'true') {
         // Markdown, like real replies, so the chat's rendering is exercised.
-        return "This is a **mock** response because `VITE_DISABLE_GEMINI` is true.";
+        return "## Mock reply\n\nThis is a **mock** response because `VITE_DISABLE_GEMINI` is true.";
     }
 
     if (!API_KEY) {

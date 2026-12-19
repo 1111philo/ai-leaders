@@ -10,13 +10,17 @@
 // 3. List items whose children are not Lbl/LBody (Chromium puts a heading or
 //    paragraph straight inside LI) get their children wrapped in LBody
 //    (PDF/UA-1 7.2, test 20).
-// 4. An XMP metadata stream carrying the title, language and PDF/UA
+//    The structure parent tree is updated to match, so content still resolves
+//    to the element that now holds it (ISO 32000-1 14.7.4.4).
+// 4. Headings whose text Chromium runs together ("MODULE 0" + "Foundations")
+//    get /ActualText with the intended words, given by the caller.
+// 5. An XMP metadata stream carrying the title, language and PDF/UA
 //    identifier is added (PDF/UA-1 7.1, test 8).
 //
 // Only page content streams are rewritten, and only operators that are not
 // already inside marked content, so the tagged text is not touched.
 
-import { PDFDocument, PDFName, PDFArray, PDFDict, PDFRef, PDFRawStream, PDFHexString, decodePDFRawStream } from 'pdf-lib';
+import { PDFDocument, PDFName, PDFArray, PDFDict, PDFRef, PDFNumber, PDFRawStream, PDFHexString, decodePDFRawStream } from 'pdf-lib';
 
 const PATH_START = new Set(['m', 're']);
 const PATH_PAINT = new Set(['f', 'F', 'f*', 'S', 's', 'B', 'B*', 'b', 'b*']);
@@ -162,12 +166,57 @@ function xmp({ title, lang }) {
 <?xpacket end="w"?>`;
 }
 
+/**
+ * Returns a function that points a structure parent tree entry at a new
+ * element: for marked content, entry `key` (a page's /StructParents) at index
+ * `mcid`; for an object reference (mcid undefined), entry `key` itself.
+ */
+function parentTreeUpdater(doc) {
+    const root = doc.catalog.lookup(PDFName.of('StructTreeRoot'), PDFDict);
+    const tree = root.lookup(PDFName.of('ParentTree'));
+    const find = (node, key) => {
+        if (!(node instanceof PDFDict)) return null;
+        const nums = node.lookup(PDFName.of('Nums'));
+        if (nums instanceof PDFArray) {
+            for (let i = 0; i + 1 < nums.size(); i += 2) {
+                const k = nums.lookup(i);
+                if (k instanceof PDFNumber && k.asNumber() === key) return { nums, index: i + 1 };
+            }
+        }
+        const kids = node.lookup(PDFName.of('Kids'));
+        if (kids instanceof PDFArray) {
+            for (let i = 0; i < kids.size(); i++) {
+                const found = find(kids.lookup(i), key);
+                if (found) return found;
+            }
+        }
+        return null;
+    };
+    return (key, mcid, elementRef) => {
+        const found = find(tree, key);
+        if (!found) throw new Error(`No structure parent tree entry ${key}.`);
+        if (mcid === undefined) { found.nums.set(found.index, elementRef); return; }
+        const value = found.nums.lookup(found.index);
+        const array = value instanceof PDFArray ? value : null;
+        if (!array || mcid >= array.size()) throw new Error(`No parent tree slot for MCID ${mcid} under entry ${key}.`);
+        array.set(mcid, elementRef);
+    };
+}
+
 /** Wraps non-Lbl/LBody children of every LI structure element in an LBody. */
 export function wrapListItemBodies(doc) {
     const ctx = doc.context;
     const S = PDFName.of('S');
     const K = PDFName.of('K');
     const P = PDFName.of('P');
+    const Pg = PDFName.of('Pg');
+    const setParent = parentTreeUpdater(doc);
+    const structParents = (pageRef) => {
+        const page = pageRef ? ctx.lookup(pageRef) : null;
+        const sp = page instanceof PDFDict ? page.lookup(PDFName.of('StructParents')) : null;
+        if (!(sp instanceof PDFNumber)) throw new Error('Marked content on a page without /StructParents.');
+        return sp.asNumber();
+    };
     let wrapped = 0;
     const visit = (ref, seen = new Set()) => {
         if (!(ref instanceof PDFRef) || seen.has(ref.toString())) return;
@@ -185,12 +234,24 @@ export function wrapListItemBodies(doc) {
             if (others.length) {
                 const body = ctx.obj({ Type: 'StructElem', S: 'LBody', P: ref });
                 body.set(K, ctx.obj(others));
-                const pg = node.get(PDFName.of('Pg'));
+                const pg = node.get(Pg);
                 if (pg) body.set(PDFName.of('Pg'), pg);
                 const bodyRef = ctx.register(body);
+                // Re-parent what moved: child elements via /P, marked content
+                // and annotations via the structure parent tree.
                 for (const k of others) {
-                    const d = k instanceof PDFRef ? ctx.lookup(k) : null;
-                    if (d instanceof PDFDict && d.get(S)) d.set(P, bodyRef);
+                    if (k instanceof PDFNumber) { setParent(structParents(pg), k.asNumber(), bodyRef); continue; }
+                    const d = k instanceof PDFRef ? ctx.lookup(k) : k;
+                    if (!(d instanceof PDFDict)) continue;
+                    if (d.get(S)) { d.set(P, bodyRef); continue; }
+                    const type = d.get(PDFName.of('Type'));
+                    if (type === PDFName.of('MCR')) {
+                        setParent(structParents(d.get(Pg) ?? pg), d.lookup(PDFName.of('MCID'), PDFNumber).asNumber(), bodyRef);
+                    } else if (type === PDFName.of('OBJR')) {
+                        const obj = d.lookup(PDFName.of('Obj'));
+                        const sp = obj instanceof PDFDict ? obj.lookup(PDFName.of('StructParent')) : null;
+                        if (sp instanceof PDFNumber) setParent(sp.asNumber(), undefined, bodyRef);
+                    }
                 }
                 const kept = list.filter(isPart);
                 node.set(K, ctx.obj([...kept, bodyRef]));
@@ -203,6 +264,32 @@ export function wrapListItemBodies(doc) {
     const top = root.get(K);
     for (const k of top instanceof PDFArray ? top.asArray() : [top]) visit(k);
     return wrapped;
+}
+
+/**
+ * Sets /ActualText on the structure elements of type `type`, in document
+ * order, to the given texts. Throws if the counts differ, so a change to the
+ * source can't silently mislabel headings.
+ */
+export function setActualText(doc, type, texts) {
+    const ctx = doc.context;
+    const found = [];
+    const visit = (k, seen) => {
+        if (!(k instanceof PDFRef) || seen.has(k.toString())) return;
+        seen.add(k.toString());
+        const node = ctx.lookup(k);
+        if (!(node instanceof PDFDict)) return;
+        if (node.get(PDFName.of('S')) === PDFName.of(type)) found.push(node);
+        const kids = node.get(PDFName.of('K'));
+        for (const kid of kids instanceof PDFArray ? kids.asArray() : kids ? [kids] : []) visit(kid, seen);
+    };
+    const root = doc.catalog.lookup(PDFName.of('StructTreeRoot'), PDFDict);
+    const top = root.get(PDFName.of('K'));
+    const seen = new Set();
+    for (const k of top instanceof PDFArray ? top.asArray() : [top]) visit(k, seen);
+    if (found.length !== texts.length) throw new Error(`Expected ${texts.length} ${type} elements, found ${found.length}.`);
+    found.forEach((node, i) => node.set(PDFName.of('ActualText'), PDFHexString.fromText(texts[i])));
+    return found.length;
 }
 
 /**
@@ -233,7 +320,7 @@ export function renameOutlineItems(doc, rename) {
 }
 
 /** Applies all fix-ups to PDF bytes and returns the new bytes. */
-export async function applyPdfUaFixups(bytes, { title, lang = 'en' }) {
+export async function applyPdfUaFixups(bytes, { title, lang = 'en', actualText = {} }) {
     const doc = await PDFDocument.load(bytes, { updateMetadata: false });
     const ctx = doc.context;
     let wrapped = 0;
@@ -251,6 +338,7 @@ export async function applyPdfUaFixups(bytes, { title, lang = 'en' }) {
     }
 
     wrapListItemBodies(doc);
+    for (const [type, texts] of Object.entries(actualText)) setActualText(doc, type, texts);
     // "MODULE 0Foundations" -> "Module 0: Foundations"
     renameOutlineItems(doc, (t) => t.replace(/^MODULE (\d+)(?=\S)/, 'Module $1: '));
 

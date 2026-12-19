@@ -268,6 +268,53 @@ test('the section in view is marked in the submenu by more than colour', async (
     await expect(page.locator('nav a[aria-current="location"]')).toHaveCount(0);
 });
 
+test('after moving to another page, the submenu marks that page\'s sections, not the last page\'s', async ({ page }) => {
+    await page.goto('/partners#connect');
+    await settle(page);
+    await page.waitForTimeout(600);
+    // Client-side navigation to a page that also has a #connect section.
+    await page.getByRole('button', { name: 'For Universities sections' }).hover();
+    await page.locator('nav').getByRole('link', { name: 'For Universities', exact: true }).first().click();
+    await expect(page).toHaveURL(/\/universities$/);
+    await page.waitForTimeout(400);
+    await expect(page.locator('nav a[aria-current="location"]')).toHaveCount(0);
+    // Sections of the new page are tracked.
+    await page.locator('#requirements').evaluate((el) => window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - window.innerHeight * 0.3, behavior: 'instant' }));
+    await page.getByRole('button', { name: 'For Universities sections' }).click();
+    const current = page.locator('nav a[aria-current="location"]');
+    await expect(current).toHaveCount(1);
+    await expect(current).toHaveText('Requirements');
+    // Back at the top, above every section, nothing is marked.
+    await page.keyboard.press('Escape');
+    await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+    await expect(page.locator('nav a[aria-current="location"]')).toHaveCount(0);
+});
+
+test('clicking into a text field partly under the nav does not scroll the page', async ({ page }) => {
+    await page.goto('/partners#connect');
+    await settle(page);
+    const field = page.locator('#company');
+    const navBottom = await page.locator('nav > div').first().evaluate((el) => el.getBoundingClientRect().bottom);
+    // Put the field's top edge 10px under the nav.
+    await field.evaluate((el, nb) => window.scrollBy({ top: el.getBoundingClientRect().top - (nb - 10), behavior: 'instant' }), navBottom);
+    const before = await page.evaluate(() => window.scrollY);
+    const box = (await field.boundingBox())!;
+    await page.mouse.click(box.x + 20, box.y + box.height * 0.7);
+    await expect(field).toBeFocused();
+    expect(await page.evaluate(() => window.scrollY)).toBe(before);
+});
+
+test('with text spacing increased at 320px the menu button stays fully on screen', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 640 });
+    await page.goto('/');
+    await settle(page);
+    await page.addStyleTag({ content: '* { line-height: 1.5 !important; letter-spacing: .12em !important; word-spacing: .16em !important; } p { margin-bottom: 2em !important; }' });
+    const button = page.getByRole('button', { name: 'Open menu' });
+    const box = (await button.boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(320);
+});
+
 test('changing the testimonial slide by keyboard is announced, autoplay is not', async ({ page }) => {
     await page.goto('/report');
     await settle(page);
@@ -283,4 +330,23 @@ test('changing the testimonial slide by keyboard is announced, autoplay is not',
     await expect(status).toContainText('Testimonial 1 of 6: Job offers.');
     await page.getByRole('button', { name: 'Show testimonial 4' }).click();
     await expect(status).toContainText('Testimonial 4 of 6');
+    // A quote of several paragraphs is read with a space between them.
+    await page.getByRole('button', { name: 'Show testimonial 5' }).click();
+    await expect(status).toContainText('Testimonial 5 of 6');
+    expect(await status.textContent()).not.toMatch(/[.!?][A-Z]/);
+});
+
+test('once autoplay moves on, the testimonial status no longer describes the old slide', async ({ page }) => {
+    await page.clock.install();
+    await page.goto('/report');
+    await settle(page);
+    const status = page.locator('#tmStatus');
+    await page.getByRole('button', { name: 'Next testimonial' }).click();
+    await expect(status).toContainText('Testimonial 2 of 6');
+    // Let the slideshow resume and advance on its own.
+    await page.mouse.move(0, 0);
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+    await page.clock.runFor(30_000);
+    await expect(page.locator('#tmCount')).not.toHaveText('2 / 6');
+    await expect(status).toHaveText('');
 });

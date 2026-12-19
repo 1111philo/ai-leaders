@@ -34,7 +34,7 @@ try {
     await page.route(/googletagmanager|google-analytics/, (r) => r.abort());
     await page.goto(new URL('/report', url).href, { waitUntil: 'networkidle' });
 
-    await page.evaluate((title) => {
+    const moduleHeadings = await page.evaluate((title) => {
         document.title = title;
         document.documentElement.lang = 'en';
         const wrap = document.querySelector('.report .wrap');
@@ -56,6 +56,16 @@ try {
         body?.removeAttribute('tabindex');
         // "Appendix A ·" only makes sense inside the report.
         syllabus.querySelectorAll('.tag-app').forEach((el) => el.remove());
+        // Tabular figures swap "≤" for an alternate glyph that Chromium can
+        // only map to a private-use code point, so the tag text would read
+        // "12 weeks". The plain glyph maps to U+2264.
+        syllabus.querySelectorAll('.syl-facts b').forEach((b) => {
+            if (b.textContent?.includes('≤')) b.style.fontVariantNumeric = 'normal';
+        });
+        // Module headings are two stacked blocks, which Chromium tags as
+        // "MODULE 0Foundations"; their intended text goes in /ActualText.
+        return Array.from(syllabus.querySelectorAll('.syl-mod h5')).map((h) =>
+            `${h.querySelector('.mn')?.textContent?.trim()}: ${h.querySelector('.mt')?.textContent?.trim()}`);
     }, TITLE);
 
     await page.emulateMedia({ media: 'print' });
@@ -76,6 +86,7 @@ try {
     const fixed = await applyPdfUaFixups(await readFile(out), {
         title: 'AI Leaders Cohort 2 Course Syllabus & Pacing Guide',
         lang: 'en',
+        actualText: { H3: moduleHeadings },
     });
     await writeFile(out, fixed.bytes);
     console.log(`Wrote ${path.relative(root, out)} (${fixed.wrapped} untagged items marked as artifacts)`);
