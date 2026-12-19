@@ -1,0 +1,226 @@
+# Accessibility review and verification: ai-leaders.org
+
+**Status: draft for review. This is not a statement of full conformance.**
+The fixes and checks below resolve every issue in the December 18, 2026 engineering
+review (R1–R9), plus the further issues our own audit found. Several WCAG criteria
+still need manual or specialist review before anyone can claim conformance. See
+[What still needs manual or specialist review](#what-still-needs-manual-or-specialist-review).
+
+- Branch: `claude/awesome-turing-4cur26` (baseline `f50cc8c`, the code the live site runs)
+- Prepared: December 19, 2026
+- Not merged or deployed. The live site still runs the baseline code.
+
+## Contents
+
+1. [Standard and legal context](#standard-and-legal-context)
+2. [Scope and inventory](#scope-and-inventory)
+3. [Methods](#methods)
+4. [Results](#results)
+5. [Changes made](#changes-made)
+6. [Remaining issues](#remaining-issues)
+7. [What still needs manual or specialist review](#what-still-needs-manual-or-specialist-review)
+8. [How to rerun the checks](#how-to-rerun-the-checks)
+
+## Standard and legal context
+
+- **Target: WCAG 2.1 Level AA**, for web pages and for conventional electronic
+  documents such as PDFs. This is the technical standard in the DOJ's ADA Title II web rule
+  (28 CFR 35.200).
+- **Compliance dates.** An interim final rule published April 20, 2026 (91 FR 20902)
+  moved the dates to April 26, 2027 for public entities serving 50,000 people or more, and to
+  April 26, 2028 for smaller entities and special districts. The required standard did
+  not change. Secondary sources ([UPCEA](https://upcea.edu/doj-extends-accessibility-deadline-to-april-2027-policy-matters-april-2026/),
+  [Accessible.org](https://accessible.org/news/doj-extends-ada-title-ii-web-compliance-deadline/),
+  [Jackson Lewis](https://www.jacksonlewis.com/insights/doj-extends-public-entities-compliance-deadline-ada-related-website-accessibility-hhss-may-2026-deadline-still-looms))
+  agree on the new dates. They disagree on the original 2026 date, and we did not read the
+  Federal Register text directly. Confirm the dates with counsel.
+- **Applicability is a legal question we have not answered.** Title II covers state and
+  local government entities. AI Leaders is run by a nonprofit (1111 Philosophers Group)
+  that works with public universities. Whether Title II applies directly, through
+  contracts with those universities, or not at all is for counsel to decide. We used
+  WCAG 2.1 AA because that is what was requested.
+- **WCAG 2.2.** Criteria that exist only in WCAG 2.2 (2.4.11, 2.5.7, 2.5.8, 3.2.6,
+  3.3.7, 3.3.8) are not Title II requirements. Where we found or fixed something under
+  them, it is marked *advisory*.
+
+## Scope and inventory
+
+### Routes and page states
+
+| Route | Page states covered |
+| --- | --- |
+| `/` | Hero, announcement banner, finalists panel, About, FAQ accordion, waitlist form (open, closed, unavailable, empty submit, invalid email, success, server error), mobile menu, desktop submenus |
+| `/partners` | Hero buttons, offer and process sections, inquiry form (empty, invalid email, success, `#connect` deep link) |
+| `/universities` | Same as `/partners`, with the university inquiry form |
+| `/lessons` | Lesson list with progress, keyboard navigation to a lesson |
+| `/lessons/:slug` (21 lessons) | Lesson content, AI tutor chat (send, log), assessment (empty, assess, record with email, invalid email, success), direct load and in-app navigation |
+| `/lessons/<unknown>` | "Lesson not found" (on the live site this page stays on "Loading lesson..." forever) |
+| `/graduation` | 34 finalist portfolio cards, stats |
+| `/report` | Charts, data tables, testimonial carousel (play/pause, previous/next), syllabus viewer (expand/collapse) |
+| `/orientation/` | Separate static page: six stops, quiz (errors and results), copy buttons |
+| Unknown routes (e.g. `/nope`) | "Page not found" (on the live site this page is empty) |
+| `/employers`, `/edu-partners` | Legacy redirects to `/partners` and `/universities` |
+| `/?furqan` | Redirects to an external site. Not testable here. |
+
+### Documents (PDF)
+
+There is one PDF in scope: `public/ai-leaders-cohort-2-syllabus.pdf`, linked from
+`/report`. The lesson file that mentions `2024-03-15_ProjectProposal_Draft01.pdf` only
+uses that name as example text; it is not a file. No other PDFs, Word or PowerPoint
+files are linked from the site.
+
+### Out of scope or third-party
+
+We did not test these. Each needs its own review, or an accessibility statement covering it:
+
+- 34 external finalist portfolio sites, partner sites (latech.edu, louisiana.edu,
+  osf.it.uic.edu, wordpress.org and others), GitHub, Slack, Microsoft Forms, and
+  plato.courses (login and learning platform).
+- Google reCAPTCHA v3, which is invisible but has a failure path; the plato.courses
+  waitlist API; Gemini (AI tutor); and the Slack, email and Google Sheets services the
+  forms call. All of these were stubbed in testing.
+- Portfolio screenshot images from `s.wordpress.com/mshots`, which were stubbed. Their
+  content was not reviewed. The cards treat them as decorative and name each link with the finalist's name.
+
+## Methods
+
+Automated scans support the review; they do not replace manual checks. We used
+these methods:
+
+1. **Automated rule checks.** axe-core 4.14.1 with the WCAG 2.0/2.1 A and AA tags, run on
+   every route above, including all 21 lessons, and on the form error and success states.
+2. **Scripted checks in a regression suite** (Playwright 1.63, Chromium; see `tests/a11y`):
+   - Page titles: present and unique.
+   - Language, one `h1`, and no skipped heading levels.
+   - Reflow at 320 CSS px.
+   - WCAG 1.4.12 text-spacing overrides at 320 px, checked for clipped text.
+   - Route-change scroll position and focus.
+   - Same-page link focus, the skip link, and the mobile menu (Escape, overflow at 320x256, Tab past the end).
+   - Hover submenu dismissal.
+   - Focused controls hidden under the fixed nav, found by walking backwards with Shift+Tab.
+   - Focus outline in forced-colours mode.
+   - Each form state and its focus and announcement targets.
+   - Animations still running after 5 seconds, with and without reduced motion.
+   - PDF structure.
+
+   170 tests run on every pull request (`.github/workflows/accessibility.yml`).
+3. **Contrast measurement in the browser.** Colours are computed after the oklch
+   colours are resolved, against the real background. This covers the pairs from R4 and the new colours.
+4. **Independent multi-method audit of the baseline.** Six agents, each using one
+   method: axe and automation, keyboard and focus, reflow and visual, semantics and
+   screen-reader proxy, code review by success criterion, and documents. Each finding was then
+   adversarially re-checked, and a completeness critic reviewed the whole. This found
+   issues the December 18 review did not list.
+5. **Independent post-fix verification of the fixed build.** Four agents: a keyboard walk at
+   desktop, phone and a 400% zoom proxy; visual checks (reflow, real CSS zoom, text spacing, contrast, motion and
+   forced colours); semantics and accessibility-tree inspection; and a code review of the
+   full diff for regressions. Each finding was then adversarially re-checked, and a completeness critic reviewed the whole.
+6. **PDF checks.**
+   - pdf-lib structure checks (title, `/Lang`, `MarkInfo`, `DisplayDocTitle`, heading order, lists, figure alt text).
+   - [veraPDF](https://verapdf.org/) 1.28.2 with the PDF/UA-1 profile.
+   - `pdfinfo`, plus a page-by-page render comparison to confirm the PDF looks the same as before.
+7. **Live comparison.** The same checks were run read-only against https://ai-leaders.org.
+   No forms were submitted on the live site.
+
+What we could **not** do here: test with a real screen reader (NVDA, JAWS,
+VoiceOver, TalkBack), test on real phones or tablets, use browser zoom at 400% (we used a
+320x256 viewport and CSS zoom as proxies), test in Firefox or Safari, use the real
+third-party services, or review the PDF in Acrobat or PAC.
+
+## Results
+
+### Live site compared with the fixed build
+
+The live site serves the baseline code. Its CSS bundle, its `/orientation/` page and the
+PDF are byte-identical to the baseline. Its JavaScript differs only in minified variable names, from the
+build-time environment.
+
+| Check | Live site (baseline) | Fixed build |
+| --- | --- | --- |
+| axe WCAG 2.1 A/AA violations: `/` | label-content-name-mismatch (3) | none |
+| `/partners` | color-contrast (3), label-content-name-mismatch (2) | none |
+| `/universities` | color-contrast (7) | none |
+| `/lessons` | color-contrast (25) | none |
+| 21 lesson pages | color-contrast (21 in total) | none |
+| `/graduation` | color-contrast (18) | none |
+| `/orientation/` | label-content-name-mismatch (6) | none |
+| `/report` | none | none |
+| Distinct titles across the 21 lesson pages | 1 (generic home title) | 21 |
+| Lesson pages that scroll themselves on direct load | 21 of 21 | 0 |
+| `/lessons` to lesson 0.1: heading in view after 1.5 s | No (scrollY 365, `h1` at -104 px, focus on `body`) | Yes (scrollY 0, focus on `h1`) |
+| Home "View All Portfolios" to `/graduation` | Landed at scrollY 242 with focus on `body` (in our scripted path) | scrollY 0, focus on `h1` |
+| `/partners` form: visible required markers | None | "(required)" on every field |
+| `/nope` and an unknown lesson | Empty page, or "Loading lesson..." forever | "Page not found" / "Lesson not found" with a link back |
+| Syllabus PDF, veraPDF PDF/UA-1 | Fail (6 rules; ~8,000 failed checks; no tags, no language) | Pass |
+
+Notes on the spot checks in the request:
+
+- **Generic title on `/lessons` and the Typing & Clarity lesson.** Reproduced on the live site, and fixed.
+- **Heading shown briefly, then the view scrolls below it.** Reproduced: the AI tutor
+  chat called `scrollIntoView` on mount, which scrolled the whole window. Fixed by scrolling only the chat
+  log. A regression test checks that `scrollY` stays at 0 and the `h1` stays in view.
+- **"View All Portfolios" opened at the top in your path.** In our scripted path
+  (scroll to the button, then activate it), the live page landed partway down with focus on
+  `body`. The independent keyboard audit saw the same thing. The outcome depends on scroll
+  position and timing, which explains the different observations. The fix now resets the
+  scroll position and moves focus to the heading on every route change.
+- **No visible required markers on `/partners`.** Reproduced and fixed. We also tested
+  required status and submission behaviour on the fixed build with stubbed services: empty submit,
+  invalid email and success all work. We did not submit the live form.
+- **File path.** The PartnerForm file is `src/components/partners/PartnerForm.tsx`. It is now a small
+  wrapper around the shared `src/components/forms/InquiryForm.tsx`.
+
+### Regression suite
+
+`npm run test:a11y`: 170 tests, all passing on the fixed build in Chromium. `npx tsc -b`
+passes. `npm run lint` reports 2 errors that already existed at baseline, both outside this change
+(`Layout.tsx` setState inside an effect, and `services/ai.ts` `any`).
+
+<!-- AUDIT-RESULTS -->
+
+## Changes made
+
+Each change is listed against the December 18 review item (R1–R9) or as **new** (found by our audit).
+
+| Item | Change | Main files |
+| --- | --- | --- |
+| R1 forms (3.3.1, 3.3.2, 4.1.3) | One shared inquiry form for Partners and Universities: visible "(required)" markers, `required` on inputs, custom validation (`noValidate`) with an error summary (`role="alert"`), focus on the first invalid field, errors linked with `aria-describedby`, inline reCAPTCHA errors instead of `alert()`, and focus on the "Thanks" heading after success. Waitlist: focus moves to the success message. Submit buttons use `aria-disabled` while busy, so focus is not lost; a guard stops double submits. | `components/forms/InquiryForm.tsx`, `partners/PartnerForm.tsx`, `universities/UniversityForm.tsx`, `WaitlistForm.tsx` |
+| R2 motion (2.2.2) | `MotionConfig reducedMotion="user"` app-wide. The hero CTA glow, gradient and shimmer play once (4.5 s) and are skipped under reduced motion. The banner shimmer and pulse run once. Submit-button glows are static. Smooth scrolling only applies when motion is allowed. | `App.tsx`, `HeroCta.tsx`, `Hero.tsx`, `PartnerHero.tsx`, `UniversityHero.tsx`, `AnnouncementBanner.tsx`, `index.css`, `lib/motion.ts` |
+| R3 route changes (2.4.3, 4.1.3) | On each route change: scroll to the top (or to the `#hash` target) and move focus to the page `h1`, or to `main` if there is none. Same-page links and hero buttons scroll to the section and focus it. The skip link focuses `main`. | `Layout.tsx`, `lib/motion.ts` |
+| R4 contrast (1.4.3, 1.4.11) | Step numbers raised from white/30 to white/60 (7.3:1; the numbers are also hidden from screen readers and repeated as "Step N:" text). Lesson card text zinc-500 → zinc-400 (6.75:1). Back link to zinc-300 (14.2:1). Graduation role line to gray-400 (7.5:1). Input borders to zinc-500 (3.7–4.4:1). "Submit to Record" button green-600 → green-700. | `PartnershipProcess.tsx` (both), `UniversityRequirements.tsx`, `Lessons.tsx`, `LessonDetail.tsx`, `Graduation.tsx`, forms |
+| R5 titles (2.4.2) | `/lessons` is titled "Curriculum Lessons". Each lesson is titled with its own name. The 404 page and "Lesson not found" have their own titles. | `Lessons.tsx`, `LessonDetail.tsx`, `NotFound.tsx` |
+| R6 names and headings (1.3.1, 2.4.4, 2.5.3) | Graduation cards: each link is named by its visible name, school and role; the screenshot is decorative (`alt=""`); the initials and hint are hidden from screen readers; the list is a `ul`; card headings are `h2`. `/lessons`: heading order fixed with hidden section `h2`s and lists. Finalist panel, About and orientation stepper: accessible names now contain the visible label (2.5.3). | `Graduation.tsx`, `Lessons.tsx`, `FinalistsPanel.tsx`, `About.tsx`, `public/orientation/index.html` |
+| R7 PDF (1.3.1, 2.4.2, 3.1.1) | The syllabus PDF is regenerated from the HTML syllabus as a tagged PDF: correct title, `/Lang en`, title shown in the window, one H1 and six H2s, lists, and figure alt text. It is then post-processed so decorative content is marked as artifacts and custom tags are mapped to standard types, with XMP metadata added. It passes veraPDF PDF/UA-1, and its pages render identically to before. | `scripts/build-syllabus-pdf.mjs`, `scripts/pdf-ua-fixups.mjs`, `public/ai-leaders-cohort-2-syllabus.pdf` |
+| R8 autocomplete (1.3.5) | Waitlist: `url` for links; `organization`, `organization-title` and `tel` where they fit; `name` and `email`. Partner/University forms: `organization`, `name`, `email`. | `WaitlistForm.tsx`, `InquiryForm.tsx` |
+| R9 lesson tools (2.4.7, 3.3.1, 1.4.3) | No more `prompt()` or `alert()`: a labelled "Your work" field, a labelled email field to record completion, and inline errors. Success moves focus to the "Lesson Completed!" heading. Visible focus rings. The chat is a named `role="log"` that keyboard users can scroll, with "You:" and "Tutor:" labels; focus stays in the input after sending. An unknown lesson shows "Lesson not found". | `LessonAssessment.tsx`, `LessonChat.tsx`, `LessonDetail.tsx`, `lib/lessons.ts` |
+| New: lesson page jump (2.4.3) | The chat no longer scrolls the window on load or when a message is sent; only the log scrolls. | `LessonChat.tsx` |
+| New: 404 (2.4.2, 3.2.3) | Unknown routes show a "Page not found" page with a heading, a title and a link home. Previously the page was empty. | `NotFound.tsx`, `App.tsx` |
+| New: reflow and text spacing (1.4.10, 1.4.12) | Long words and URLs wrap (`overflow-wrap`). The chat input can shrink. Headings and stats wrap. The report cost panel collapses to one column. The completion bar's values are repeated in its legend. The orientation channel names wrap. | `index.css`, `LessonDetail.tsx`, `LessonChat.tsx`, `Hero.tsx`, heroes, `Graduation.tsx`, `FinalistsPanel.tsx`, `Report.css`, `report.html`, orientation |
+| New: report tables (2.1.1) | The two horizontally scrolling tables can receive keyboard focus, are named after their captions, and show a focus outline. | `report.html`, `Report.css` |
+| New: mobile menu (1.4.10, 2.4.3) | The menu scrolls when it is taller than the screen; at 400% zoom it used to cut off links. Tabbing past the last link closes it, so focus doesn't land on content hidden behind it. Escape returns focus to the menu button. | `Layout.tsx` |
+| New: fixed nav covering focus (2.4.7; 2.4.11 advisory) | A focused control that would sit under the fixed nav is scrolled clear of it, and `scroll-padding-top` matches the nav height. | `Layout.tsx`, `index.css` |
+| New: hover submenus (1.4.13) | A submenu opened by hovering closes with Escape without moving the pointer. | `Layout.tsx` |
+| New: forced colours (2.4.7) | Focus outlines are restored in Windows High Contrast, where box-shadow rings disappear. | `index.css` |
+| New, advisory: targets (2.5.8) | Submenu toggles and the Slack and GitHub icons are at least 24 px. The Slack icon no longer fades to dark purple on hover. | `Layout.tsx` |
+| Tooling | Playwright and axe regression suite (`tests/a11y`), CI workflow, `build:a11y` and `build:syllabus-pdf` scripts, lint fixes in touched files. | `playwright.config.ts`, `.github/workflows/accessibility.yml`, `package.json` |
+
+<!-- REMAINING -->
+
+## How to rerun the checks
+
+```bash
+npm ci
+npx playwright install chromium   # skip if browsers are preinstalled
+npm run test:a11y                 # builds to dist-a11y with stubbed services and runs all checks
+```
+
+To regenerate the syllabus PDF after editing the HTML syllabus in
+`src/content/report/report.html`:
+
+```bash
+npm run build && npm run build:syllabus-pdf
+npx playwright test pdf.spec.ts
+```
+
+For PDF/UA, run [veraPDF](https://verapdf.org/) with the `ua1` profile. The suite checks
+the PDF structure itself but does not run veraPDF.

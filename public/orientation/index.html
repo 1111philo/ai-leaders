@@ -486,7 +486,7 @@ fieldset.q{margin:0;min-width:0}
       <div style="display:grid;gap:14px">
         <div class="namefield">
           <label for="pname">Your full name</label>
-          <input id="pname" autocomplete="name" placeholder="First and last name" aria-required="true" aria-describedby="qerr">
+          <input id="pname" autocomplete="name" placeholder="First and last name" aria-required="true">
         </div>
         <div id="questions" style="display:grid;gap:14px"></div>
         <div class="check"><label><input type="checkbox" id="agree" aria-required="true"><span><b>I agree to the AI Leaders Community Agreement, and I understand that my participation data is collected for program evaluation and improvement</b><small>You'll find both in Stop 4, Help &amp; community.</small></span></label></div>
@@ -647,11 +647,14 @@ fieldset.q{margin:0;min-width:0}
     var name=document.getElementById("pname").value.trim();
     var answers=Q.map(function(_,i){var c=form.querySelector('input[name="q'+i+'"]:checked');return c?+c.value:-1});
     var missing=answers.map(function(a,i){return a<0?i+1:0}).filter(Boolean);
-    var pn=document.getElementById("pname");
-    pn.removeAttribute("aria-invalid");
-    if(!name){err.textContent="Add your full name so your coach knows whose score this is.";pn.setAttribute("aria-invalid","true");pn.focus();return;}
-    if(!document.getElementById("agree").checked){err.textContent="Check the box to agree to the Community Agreement and data statement before submitting.";document.getElementById("agree").focus();return;}
-    if(missing.length){err.textContent="Answer every question before checking. Still open: Q"+missing.join(", Q")+".";var fq=document.getElementById("q"+(missing[0]-1));fq.scrollIntoView({behavior:SMOOTH,block:"center"});fq.querySelector("input").focus({preventScroll:true});return;}
+    var pn=document.getElementById("pname"), ag=document.getElementById("agree");
+    // Tie the error message to the control it is about (WCAG 3.3.1, 1.3.1):
+    // mark only that control invalid and describe it by the message.
+    form.querySelectorAll('[aria-invalid]').forEach(function(el){el.removeAttribute("aria-invalid");el.removeAttribute("aria-describedby");});
+    function flag(el,msg){err.textContent=msg;el.setAttribute("aria-invalid","true");el.setAttribute("aria-describedby","qerr");}
+    if(!name){flag(pn,"Add your full name so your coach knows whose score this is.");pn.focus();return;}
+    if(!ag.checked){flag(ag,"Check the box to agree to the Community Agreement and data statement before submitting.");ag.focus();return;}
+    if(missing.length){var fq=document.getElementById("q"+(missing[0]-1));fq.querySelectorAll("input").forEach(function(r){flag(r,"Answer every question before checking. Still open: Q"+missing.join(", Q")+".");});fq.scrollIntoView({behavior:SMOOTH,block:"center"});fq.querySelector("input").focus({preventScroll:true});return;}
     err.textContent="";
     var score=0;
     Q.forEach(function(item,i){

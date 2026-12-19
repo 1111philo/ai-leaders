@@ -182,3 +182,16 @@ test('in forced-colors mode focused controls still show an outline', async ({ pa
     const style = await page.locator('#company').evaluate((el) => getComputedStyle(el).outlineStyle);
     expect(style).not.toBe('none');
 });
+
+test('mobile menu section links sit in nested lists under their page link', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 700 });
+    await page.goto('/');
+    await settle(page);
+    await page.getByRole('button', { name: 'Open menu' }).click();
+    const groups = page.locator('#mobile-menu > div > ul > li');
+    await expect(groups).toHaveCount(3);
+    for (const name of ['For Partners', 'For Universities']) {
+        const group = groups.filter({ has: page.getByRole('link', { name, exact: true }) });
+        await expect(group.getByRole('list').getByRole('link', { name: 'Get in Touch' })).toHaveCount(1);
+    }
+});

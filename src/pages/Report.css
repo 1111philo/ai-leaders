@@ -50,7 +50,7 @@
 .report .sec-head h2{font-size:clamp(28px,4.4vw,42px);font-weight:700}
 .report .sec-head p{flex-basis:100%;color:var(--muted);max-width:66ch}
 .report h3{font-size:20px;font-weight:700;margin-bottom:14px}
-.report .sub{font-size:12px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--dim);margin-bottom:12px}
+.report .sub{font-size:12px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--dim);margin-bottom:12px;line-height:inherit;text-wrap:wrap}
 .report .panel{border:1px solid var(--line-strong);border-radius:16px;background:linear-gradient(135deg,rgba(49,46,129,.18),rgba(255,255,255,.025) 55%,#000);padding:24px;min-width:0}
 .report .grid2{display:grid;grid-template-columns:1fr 1fr;gap:20px}
 .report .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:20px}
@@ -129,7 +129,7 @@
 .report .voice li b{color:var(--fg);display:block;font-size:15px;margin-bottom:2px}
 .report .tm-band{padding-block:64px 0}
 .report .tm{position:relative;border:1px solid var(--line-strong);border-radius:20px;background:radial-gradient(120% 140% at 0% 0%,rgba(126,34,206,.28),rgba(49,46,129,.14) 45%,#000 80%);padding:40px 44px 28px;overflow:hidden}
-.report .tm::before{content:"\201C";position:absolute;top:-34px;left:22px;font-size:200px;font-weight:800;line-height:1;background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent;opacity:.35;pointer-events:none}
+.report .tm::before{content:"\201C";content:"\201C" / "";position:absolute;top:-34px;left:22px;font-size:200px;font-weight:800;line-height:1;background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent;opacity:.35;pointer-events:none}
 .report .tm-track{display:grid;position:relative}
 .report .tm-slide{grid-area:1/1;opacity:0;visibility:hidden;transform:translateY(8px);transition:opacity .6s ease,transform .6s ease,visibility 0s linear .6s;margin:0;display:flex;flex-direction:column;justify-content:center}
 .report .tm-slide.on{opacity:1;visibility:visible;transform:none;transition:opacity .6s ease,transform .6s ease,visibility 0s}

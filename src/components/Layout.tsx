@@ -390,8 +390,12 @@ const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
                                 className="container mx-auto px-4 py-4 space-y-6 overflow-y-auto overscroll-contain"
                                 style={{ maxHeight: `calc(100dvh - ${navHeight ?? 72}px)` }}
                             >
+                                {/* Nested lists give each section link its page as context:
+                                    "Get in Touch" appears under both For Partners and For
+                                    Universities (WCAG 1.3.1, 2.4.4). */}
+                                <ul className="space-y-6 list-none m-0 p-0">
                                 {primaryNav.map((item) => (
-                                    <div key={item.path}>
+                                    <li key={item.path}>
                                         <Link
                                             to={item.path}
                                             onClick={() => setIsMobileMenuOpen(false)}
@@ -399,20 +403,22 @@ const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
                                         >
                                             {item.name}
                                         </Link>
-                                        <div className="pl-3 border-l border-white/30 space-y-1">
+                                        <ul className="pl-3 border-l border-white/30 space-y-1 list-none m-0">
                                             {item.links.map((link) => (
+                                                <li key={link.id}>
                                                 <Link
-                                                    key={link.id}
                                                     to={link.href}
                                                     onClick={(e) => { handleAnchorClick(e, link.href); setIsMobileMenuOpen(false); }}
                                                     className={`block py-2 text-sm transition-colors ${activeSection === link.id ? 'text-white' : 'text-zinc-300 hover:text-white'}`}
                                                 >
                                                     {link.name}
                                                 </Link>
+                                                </li>
                                             ))}
-                                        </div>
-                                    </div>
+                                        </ul>
+                                    </li>
                                 ))}
+                                </ul>
                                 <a
                                     href="https://plato.courses"
                                     className="block pt-2 border-t border-white/30 text-sm font-medium text-zinc-200 hover:text-white"

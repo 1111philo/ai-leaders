@@ -192,3 +192,19 @@ test.describe('lesson assessment', () => {
         expect(await page.evaluate(() => window.scrollY)).toBe(0);
     });
 });
+
+test('orientation quiz errors are tied to the control they describe', async ({ page }) => {
+    await page.goto('/orientation/');
+    await page.waitForLoadState('networkidle');
+    const name = page.locator('#pname');
+    const agree = page.locator('#agree');
+    // Reveal the quiz stop, then submit with only a name filled in.
+    await page.evaluate(() => document.getElementById('quiz')?.closest('[hidden]')?.removeAttribute('hidden'));
+    await name.fill('Pat Lee');
+    await page.locator('#quiz [type="submit"], #quiz button:not([type="button"])').first().click();
+    await expect(agree).toBeFocused();
+    await expect(agree).toHaveAttribute('aria-invalid', 'true');
+    await expect(agree).toHaveAttribute('aria-describedby', 'qerr');
+    await expect(name).not.toHaveAttribute('aria-invalid', /.*/);
+    await expect(name).not.toHaveAttribute('aria-describedby', /.*/);
+});
