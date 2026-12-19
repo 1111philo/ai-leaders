@@ -110,3 +110,21 @@ test('the artifact fix-up wraps only content outside marked content', () => {
     expect(content).not.toContain('/Artifact BMC\n(Hello)');
     expect(content).toContain('0 0 5 5 re\nW\nn'); // clipping paths are not wrapped
 });
+
+test('the syllabus PDF bookmarks have readable titles', async () => {
+    const pdf = await PDFDocument.load(readFileSync(PDF_PATH), { updateMetadata: false });
+    const titles: string[] = [];
+    const walk = (ref: unknown) => {
+        while (ref) {
+            const item = pdf.context.lookup(ref as PDFRef, PDFDict);
+            const t = item.lookup(PDFName.of('Title'));
+            titles.push(t instanceof PDFString || t instanceof PDFHexString ? t.decodeText() : '');
+            walk(item.get(PDFName.of('First')));
+            ref = item.get(PDFName.of('Next'));
+        }
+    };
+    walk(pdf.catalog.lookup(PDFName.of('Outlines'), PDFDict).get(PDFName.of('First')));
+    expect(titles).toContain('Module 0: Foundations');
+    expect(titles.filter((t) => /^MODULE \d\S/.test(t))).toEqual([]);
+    expect(titles.length).toBe(12); // H1, six H2s and five module H3s
+});

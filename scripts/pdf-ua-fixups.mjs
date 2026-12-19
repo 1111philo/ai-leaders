@@ -16,7 +16,7 @@
 // Only page content streams are rewritten, and only operators that are not
 // already inside marked content, so the tagged text is not touched.
 
-import { PDFDocument, PDFName, PDFArray, PDFDict, PDFRef, PDFRawStream, decodePDFRawStream } from 'pdf-lib';
+import { PDFDocument, PDFName, PDFArray, PDFDict, PDFRef, PDFRawStream, PDFHexString, decodePDFRawStream } from 'pdf-lib';
 
 const PATH_START = new Set(['m', 're']);
 const PATH_PAINT = new Set(['f', 'F', 'f*', 'S', 's', 'B', 'B*', 'b', 'b*']);
@@ -196,6 +196,33 @@ export function wrapListItemBodies(doc) {
     return wrapped;
 }
 
+/**
+ * Rewrites bookmark titles. Chromium builds them from rendered text, so a
+ * heading made of stacked blocks ("MODULE 0" over "Foundations") comes out
+ * as "MODULE 0Foundations". `rename` maps an old title to a new one.
+ */
+export function renameOutlineItems(doc, rename) {
+    const outlines = doc.catalog.lookup(PDFName.of('Outlines'), PDFDict);
+    if (!outlines) return 0;
+    let changed = 0;
+    const walk = (ref) => {
+        while (ref) {
+            const item = doc.context.lookup(ref, PDFDict);
+            const title = item.lookup(PDFName.of('Title'));
+            const text = title && typeof title.decodeText === 'function' ? title.decodeText() : null;
+            const next = text != null ? rename(text) : null;
+            if (next && next !== text) {
+                item.set(PDFName.of('Title'), PDFHexString.fromText(next));
+                changed++;
+            }
+            walk(item.get(PDFName.of('First')));
+            ref = item.get(PDFName.of('Next'));
+        }
+    };
+    walk(outlines.get(PDFName.of('First')));
+    return changed;
+}
+
 /** Applies all fix-ups to PDF bytes and returns the new bytes. */
 export async function applyPdfUaFixups(bytes, { title, lang = 'en' }) {
     const doc = await PDFDocument.load(bytes, { updateMetadata: false });
@@ -215,6 +242,8 @@ export async function applyPdfUaFixups(bytes, { title, lang = 'en' }) {
     }
 
     wrapListItemBodies(doc);
+    // "MODULE 0Foundations" -> "Module 0: Foundations"
+    renameOutlineItems(doc, (t) => t.replace(/^MODULE (\d+)(?=\S)/, 'Module $1: '));
 
     const structRoot = doc.catalog.lookup(PDFName.of('StructTreeRoot'), PDFDict);
     const roleMap = structRoot.lookup(PDFName.of('RoleMap')) ?? ctx.obj({});

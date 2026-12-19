@@ -147,6 +147,7 @@ fieldset.q{margin:0;min-width:0}
 .fb.no{background:var(--bad-soft);color:var(--bad)}
 .namefield{display:grid;gap:6px}
 .namefield .req{font-weight:400;color:var(--muted)}
+.namefield input::placeholder{color:var(--muted);opacity:1}
 .namefield label{font-weight:700}
 .namefield input{font:500 16px var(--f-body);padding:12px 14px;border:1px solid var(--field-line);border-radius:10px;background:var(--surface);color:var(--ink)}
 .err{color:var(--bad);font-size:14.5px;font-weight:600}
@@ -625,7 +626,7 @@ fieldset.q{margin:0;min-width:0}
   /* Copy email */
   document.getElementById("copyEmail").addEventListener("click",function(){
     var btn=this, txt="help@ai-leaders.org";
-    function sel(){var r=document.createRange();r.selectNodeContents(document.getElementById("email"));var s=getSelection();s.removeAllRanges();s.addRange(r);btn.textContent="Selected, press copy";announce("Couldn't copy automatically. The address "+txt+" is selected; copy it with your keyboard.");}
+    function sel(){var r=document.createRange();r.selectNodeContents(document.getElementById("email"));var s=getSelection();s.removeAllRanges();s.addRange(r);btn.textContent="Selected, press copy";announce("Couldn't copy automatically. The address "+txt+" is selected; copy it with your keyboard.");setTimeout(function(){btn.textContent="Copy address"},4000);}
     try{navigator.clipboard.writeText(txt).then(function(){btn.textContent="Copied";announce("Copied "+txt);setTimeout(function(){btn.textContent="Copy address"},1800)},sel);}catch(e){sel();}
   });
 
