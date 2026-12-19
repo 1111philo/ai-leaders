@@ -80,13 +80,17 @@ const LessonChat: React.FC<LessonChatProps> = ({ lessonContext, lessonTitle, mas
             </div>
 
             <form onSubmit={handleSend} className="p-4 border-t border-white/30 bg-zinc-900 rounded-b-lg">
+                {/* A visible label: the placeholder disappears as soon as you type (WCAG 3.3.2). */}
+                <label htmlFor="tutor-question" className="block text-sm text-zinc-300 mb-2">
+                    Ask the AI tutor a question
+                </label>
                 <div className="flex gap-2">
                     <input
+                        id="tutor-question"
                         type="text"
                         value={input}
                         onChange={(e) => setInput(e.target.value)}
                         placeholder="Ask a question..."
-                        aria-label="Ask the AI tutor a question"
                         className="flex-1 min-w-0 bg-black border border-zinc-500 rounded p-2 text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:border-white"
                     />
                     {/* Not disabled while the tutor replies: disabling the focused

@@ -145,10 +145,12 @@
 .report .tm-btn:focus-visible,.report .tm-dot:focus-visible{outline:2px solid var(--purple);outline-offset:3px}
 .report .tm-btn svg{width:16px;height:16px}
 .report .tm-dots{display:flex;gap:8px;align-items:center;flex:1}
-.report .tm-dot{appearance:none;border:0;padding:0;width:28px;height:4px;border-radius:99px;background:rgba(255,255,255,.18);cursor:pointer;position:relative;overflow:hidden}
+.report .tm-dot{appearance:none;border:0;padding:0;width:28px;height:4px;border-radius:99px;background:rgba(255,255,255,.5);cursor:pointer;position:relative;overflow:hidden}
 .report .tm-dot i{position:absolute;inset:0;width:0;background:var(--grad);border-radius:99px}
 .report .tm-dot.done i{width:100%}
 .report .tm-dot.cur i{width:100%}
+/* The current slide's dot is taller, not only a different colour (WCAG 1.4.1, 1.4.11). */
+.report .tm-dot.cur{height:8px}
 .report .tm.playing .tm-dot.cur i{width:0;animation:tmfill var(--dur,8s) linear forwards}
 .report .tm.hold .tm-dot.cur i{animation-play-state:paused}
 @keyframes tmfill{to{width:100%}}

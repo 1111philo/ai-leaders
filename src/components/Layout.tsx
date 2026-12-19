@@ -446,7 +446,7 @@ const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
                             <p className="text-zinc-300 text-sm">Harnessing the next generation of tech leaders.</p>
                         </div>
                         <div className="text-gray-300 text-sm">
-                            Questions? Email <a href="mailto:help@ai-leaders.org" className="text-white hover:underline transition-all">help@ai-leaders.org</a>
+                            Questions? Email <a href="mailto:help@ai-leaders.org" className="text-white underline underline-offset-2 hover:no-underline focus:outline-none focus-visible:ring-2 focus-visible:ring-white rounded-sm">help@ai-leaders.org</a>
                         </div>
                     </div>
                 </div>

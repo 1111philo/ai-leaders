@@ -136,8 +136,12 @@ fieldset.q{margin:0;min-width:0}
 .opt{display:grid;grid-template-columns:20px 1fr;gap:10px;align-items:start;border:1px solid var(--line);border-radius:10px;padding:10px 12px;cursor:pointer}
 .opt input{margin:3px 0 0;accent-color:var(--purple);width:16px;height:16px}
 .opt:has(input:checked){border-color:var(--purple);background:var(--soft)}
-.opt.right{border-color:var(--good);background:var(--good-soft)}
-.opt.wrong{border-color:var(--bad);background:var(--bad-soft)}
+.opt.right,.opt.right:has(input:checked){border-color:var(--good);background:var(--good-soft)}
+.opt.wrong,.opt.wrong:has(input:checked){border-color:var(--bad);background:var(--bad-soft)}
+/* Graded state in words as well as colour (WCAG 1.4.1). */
+.opt .mark{grid-column:2;font-size:13px;font-weight:700}
+.opt.right .mark{color:var(--good)}
+.opt.wrong .mark{color:var(--bad)}
 .fb{font-size:14.5px;padding:10px 12px;border-radius:10px}
 .fb.ok{background:var(--good-soft);color:var(--good)}
 .fb.no{background:var(--bad-soft);color:var(--bad)}
@@ -667,7 +671,7 @@ fieldset.q{margin:0;min-width:0}
         var tag="";
         if(j===item.a){l.classList.add("right");tag=j===answers[i]?" (your answer, correct)":" (correct answer)";}
         else if(j===answers[i]){l.classList.add("wrong");tag=" (your answer, incorrect)";}
-        if(tag){var m=document.createElement("span");m.className="sr-only mark";m.textContent=tag;l.appendChild(m);}
+        if(tag){var m=document.createElement("span");m.className="mark";m.textContent=tag;l.appendChild(m);}
       });
       var fb=fs.querySelector(".fb"); fb.hidden=false;
       fs.setAttribute("aria-describedby",fb.id);

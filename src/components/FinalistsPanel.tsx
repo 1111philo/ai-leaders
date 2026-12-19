@@ -57,10 +57,12 @@ const FinalistsPanel: React.FC<FinalistsPanelProps> = ({
                                 />
                                 <div className="px-3 py-2.5 min-w-0">
                                     <span className="block font-bold text-sm leading-tight break-words">{grad.name}</span>
-                                    <span className="block text-xs text-gray-400 break-words group-hover:hidden">{grad.detail}</span>
+                                    <span className="block text-xs text-gray-400 break-words">{grad.detail}</span>
+                                    {/* Shown alongside the details rather than replacing them on
+                                        hover, so nothing disappears under the pointer (WCAG 1.4.13). */}
                                     {!faded && (
                                         <>
-                                            <span aria-hidden="true" className="hidden text-xs text-indigo-300 group-hover:block">
+                                            <span aria-hidden="true" className="block text-xs text-indigo-300 opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100">
                                                 View portfolio ↗
                                             </span>
                                             <span className="sr-only">, portfolio (opens in a new tab)</span>
