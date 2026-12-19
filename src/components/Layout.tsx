@@ -323,7 +323,7 @@ const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
                             href="https://join.slack.com/t/1111philo/shared_invite/zt-2gmnevnx3-qR6119iBjUFxS4BgP8wXzA"
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="text-zinc-300 hover:text-[#4A154B] transition-colors"
+                            className="block p-0.5 -m-0.5 rounded text-zinc-300 hover:text-white transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-white"
                             aria-label="Slack channel (opens in a new tab)"
                         >
                             <SlackIcon className="w-5 h-5" />
@@ -332,7 +332,7 @@ const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
                             href="https://github.com/1111philo/plato"
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="text-zinc-300 hover:text-white transition-colors"
+                            className="block p-0.5 -m-0.5 rounded text-zinc-300 hover:text-white transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-white"
                             aria-label="GitHub repository (opens in a new tab)"
                         >
                             <svg viewBox="0 0 24 24" fill="currentColor" className="w-5 h-5" aria-hidden="true">
