@@ -1,21 +1,9 @@
 
 import React, { useState, useRef, useEffect } from 'react';
-import ReactMarkdown, { type Components } from 'react-markdown';
+import ReactMarkdown from 'react-markdown';
+import { TUTOR_MARKDOWN_COMPONENTS } from '../lib/tutorMarkdown';
 import { chatWithLesson } from '../services/ai';
 import { scrollBehavior } from '../lib/motion';
-
-// A heading in a reply would land in the page outline under "AI Tutor" (often
-// as a second h1), so reply headings are shown as bold paragraphs instead
-// (WCAG 1.3.1, 2.4.6). Links open in a new tab, which is announced.
-const Heading: Components['h1'] = ({ children }) => <p><strong>{children}</strong></p>;
-const MARKDOWN_COMPONENTS: Components = {
-    h1: Heading, h2: Heading, h3: Heading, h4: Heading, h5: Heading, h6: Heading,
-    a: ({ href, children }) => (
-        <a href={href} target="_blank" rel="noopener noreferrer">
-            {children}<span className="sr-only"> (opens in a new tab)</span>
-        </a>
-    ),
-};
 
 interface LessonChatProps {
     lessonContext: string;
@@ -92,7 +80,7 @@ const LessonChat: React.FC<LessonChatProps> = ({ lessonContext, lessonTitle, mas
                             {msg.role === 'user' ? msg.content : (
                                 // No decorative backticks around inline code: they are read out.
                                 <div className="prose prose-sm prose-invert max-w-none text-zinc-300 prose-code:before:content-none prose-code:after:content-none [&>:first-child]:mt-0 [&>:last-child]:mb-0">
-                                    <ReactMarkdown components={MARKDOWN_COMPONENTS}>{msg.content}</ReactMarkdown>
+                                    <ReactMarkdown components={TUTOR_MARKDOWN_COMPONENTS}>{msg.content}</ReactMarkdown>
                                 </div>
                             )}
                         </div>

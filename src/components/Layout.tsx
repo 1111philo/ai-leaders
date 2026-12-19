@@ -64,23 +64,40 @@ const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
     // to another page (WCAG 1.3.1, 4.1.2).
     useEffect(() => {
         const path = location.pathname;
-        const sections = ['about', 'faq', 'apply', 'offer', 'platform', 'case-study', 'process', 'connect', 'benefits', 'requirements']
-            .map((id) => document.getElementById(id))
-            .filter((el): el is HTMLElement => el !== null);
-        const visible = new Set<string>();
+        const ids = ['about', 'faq', 'apply', 'offer', 'platform', 'case-study', 'process', 'connect', 'benefits', 'requirements'];
+        let sections: HTMLElement[] = [];
+        const visible = new Set<HTMLElement>();
 
         const observer = new IntersectionObserver((entries) => {
             entries.forEach((entry) => {
-                if (entry.isIntersecting) visible.add(entry.target.id);
-                else visible.delete(entry.target.id);
+                const el = entry.target as HTMLElement;
+                if (entry.isIntersecting) visible.add(el);
+                else visible.delete(el);
             });
             // The first section (in page order) crossing the middle band, or none.
-            const current = sections.find((el) => visible.has(el.id));
+            const current = sections.find((el) => visible.has(el));
             setActive({ path, id: current?.id ?? '' });
         }, { root: null, rootMargin: '-40% 0px -40% 0px', threshold: 0 });
 
-        sections.forEach((el) => observer.observe(el));
-        return () => observer.disconnect();
+        // A section can be replaced while the page is open (a form's success
+        // panel takes over #connect), so keep the observed set in step.
+        const collect = () => {
+            const next = ids
+                .map((id) => document.getElementById(id))
+                .filter((el): el is HTMLElement => el !== null)
+                .sort((a, b) => (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1));
+            if (next.length === sections.length && next.every((el, i) => el === sections[i])) return;
+            sections.filter((el) => !next.includes(el)).forEach((el) => { observer.unobserve(el); visible.delete(el); });
+            next.filter((el) => !sections.includes(el)).forEach((el) => observer.observe(el));
+            sections = next;
+        };
+        collect();
+        const mutations = new MutationObserver(collect);
+        mutations.observe(document.body, { childList: true, subtree: true });
+        return () => {
+            observer.disconnect();
+            mutations.disconnect();
+        };
     }, [location.pathname]);
 
     // Close the mobile menu whenever the route or hash changes.
@@ -267,7 +284,7 @@ const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
                 className={`fixed w-full z-50 transition-all duration-300 ${isScrolled ? 'bg-black/80 backdrop-blur-md border-b border-white/30' : 'bg-transparent'}`}>
                 <div ref={navBarRef} className="container mx-auto px-4 md:px-6 py-4 flex justify-between items-center gap-1 md:gap-4">
                     <Link to="/" className="text-xl md:text-2xl font-bold tracking-tighter cursor-pointer" onClick={() => window.scrollTo({ top: 0, behavior: scrollBehavior() })}>AI LEADERS</Link>
-                    <ul className="hidden md:flex space-x-8 text-sm font-medium list-none m-0 p-0">
+                    <ul className="hidden md:flex md:space-x-5 lg:space-x-8 text-sm font-medium list-none m-0 p-0">
                         {primaryNav.map((item) => (
                             <li
                                 key={item.path}
@@ -345,7 +362,7 @@ const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
                             </li>
                         ))}
                     </ul>
-                    <div className="flex items-center space-x-3 md:space-x-4">
+                    <div className="flex items-center space-x-2 md:space-x-3 lg:space-x-4">
                         <a
                             href="https://join.slack.com/t/1111philo/shared_invite/zt-2gmnevnx3-qR6119iBjUFxS4BgP8wXzA"
                             target="_blank"
@@ -386,7 +403,7 @@ const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
                             aria-label={isMobileMenuOpen ? 'Close menu' : 'Open menu'}
                             aria-expanded={isMobileMenuOpen}
                             aria-controls={isMobileMenuOpen ? 'mobile-menu' : undefined}
-                            className="md:hidden p-2 -mr-2 text-zinc-200 hover:text-white rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-white"
+                            className="md:hidden p-2 text-zinc-200 hover:text-white rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-white"
                         >
                             <svg className="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} aria-hidden="true">
                                 {isMobileMenuOpen ? (

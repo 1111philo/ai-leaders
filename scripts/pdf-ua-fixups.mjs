@@ -211,24 +211,31 @@ export function wrapListItemBodies(doc) {
     const P = PDFName.of('P');
     const Pg = PDFName.of('Pg');
     const setParent = parentTreeUpdater(doc);
-    const structParents = (pageRef) => {
-        const page = pageRef ? ctx.lookup(pageRef) : null;
-        const sp = page instanceof PDFDict ? page.lookup(PDFName.of('StructParents')) : null;
-        if (!(sp instanceof PDFNumber)) throw new Error('Marked content on a page without /StructParents.');
+    // The parent tree key for marked content: the /StructParents of the
+    // content stream it is in, a page or (for an MCR with /Stm) a form XObject.
+    const structParents = (holder) => {
+        const resolved = holder instanceof PDFRef ? ctx.lookup(holder) : holder;
+        const dict = resolved instanceof PDFDict ? resolved : resolved?.dict;
+        const sp = dict instanceof PDFDict ? dict.lookup(PDFName.of('StructParents')) : null;
+        if (!(sp instanceof PDFNumber)) throw new Error('Marked content in a stream without /StructParents.');
         return sp.asNumber();
     };
+    const isStructElem = (d) => d instanceof PDFDict && d.get(S) instanceof PDFName;
     let wrapped = 0;
-    const visit = (ref, seen = new Set()) => {
-        if (!(ref instanceof PDFRef) || seen.has(ref.toString())) return;
-        seen.add(ref.toString());
-        const node = ctx.lookup(ref);
-        if (!(node instanceof PDFDict)) return;
+    const visit = (item, seen = new Set()) => {
+        // Structure elements are usually indirect objects, but may be direct.
+        const ref = item instanceof PDFRef ? item : null;
+        if (ref && seen.has(ref.toString())) return;
+        if (ref) seen.add(ref.toString());
+        const node = ref ? ctx.lookup(ref) : item;
+        if (!isStructElem(node)) return;
         const kids = node.get(K);
         const list = kids instanceof PDFArray ? kids.asArray() : kids ? [kids] : [];
-        if (node.get(S) === PDFName.of('LI')) {
+        // A new LBody points back at its LI with /P, which needs a reference.
+        if (ref && node.get(S) === PDFName.of('LI')) {
             const isPart = (k) => {
-                const d = k instanceof PDFRef ? ctx.lookup(k) : null;
-                return d instanceof PDFDict && [PDFName.of('Lbl'), PDFName.of('LBody')].includes(d.get(S));
+                const d = k instanceof PDFRef ? ctx.lookup(k) : k;
+                return isStructElem(d) && [PDFName.of('Lbl'), PDFName.of('LBody')].includes(d.get(S));
             };
             const others = list.filter((k) => !isPart(k));
             if (others.length) {
@@ -246,7 +253,8 @@ export function wrapListItemBodies(doc) {
                     if (d.get(S)) { d.set(P, bodyRef); continue; }
                     const type = d.get(PDFName.of('Type'));
                     if (type === PDFName.of('MCR')) {
-                        setParent(structParents(d.get(Pg) ?? pg), d.lookup(PDFName.of('MCID'), PDFNumber).asNumber(), bodyRef);
+                        const holder = d.get(PDFName.of('Stm')) ?? d.get(Pg) ?? pg;
+                        setParent(structParents(holder), d.lookup(PDFName.of('MCID'), PDFNumber).asNumber(), bodyRef);
                     } else if (type === PDFName.of('OBJR')) {
                         const obj = d.lookup(PDFName.of('Obj'));
                         const sp = obj instanceof PDFDict ? obj.lookup(PDFName.of('StructParent')) : null;
@@ -275,10 +283,12 @@ export function setActualText(doc, type, texts) {
     const ctx = doc.context;
     const found = [];
     const visit = (k, seen) => {
-        if (!(k instanceof PDFRef) || seen.has(k.toString())) return;
-        seen.add(k.toString());
-        const node = ctx.lookup(k);
-        if (!(node instanceof PDFDict)) return;
+        if (k instanceof PDFRef) {
+            if (seen.has(k.toString())) return;
+            seen.add(k.toString());
+        }
+        const node = k instanceof PDFRef ? ctx.lookup(k) : k;
+        if (!(node instanceof PDFDict) || !(node.get(PDFName.of('S')) instanceof PDFName)) return;
         if (node.get(PDFName.of('S')) === PDFName.of(type)) found.push(node);
         const kids = node.get(PDFName.of('K'));
         for (const kid of kids instanceof PDFArray ? kids.asArray() : kids ? [kids] : []) visit(kid, seen);

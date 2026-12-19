@@ -4,7 +4,7 @@ import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { PDFArray, PDFBool, PDFDict, PDFDocument, PDFName, PDFNumber, PDFRef, PDFString, PDFHexString, PDFRawStream, decodePDFRawStream } from 'pdf-lib';
-import { markUntaggedAsArtifact } from '../../scripts/pdf-ua-fixups.mjs';
+import { markUntaggedAsArtifact, setActualText, wrapListItemBodies } from '../../scripts/pdf-ua-fixups.mjs';
 
 // The Cohort 2 syllabus PDF linked from /report. Title II covers conventional
 // electronic documents as well as web pages. Checks follow WCAG 2.1 via the
@@ -231,4 +231,56 @@ test('no text in the syllabus PDF maps to private-use characters', async () => {
         }
     }
     expect(offenders).toEqual([]);
+});
+
+test('the list-body fix-up keeps the parent tree right for every kind of content it moves', async () => {
+    // A synthetic tagged PDF covering what Chromium doesn't produce today but
+    // the fix-up must still handle: marked content inside a form XObject (MCR
+    // with /Stm), content on another page, an annotation (OBJR), a child
+    // element, a direct-object Lbl, and a parent tree split into Kids.
+    const doc = await PDFDocument.create();
+    const ctx = doc.context;
+    const p1 = doc.addPage();
+    const p2 = doc.addPage();
+    p1.node.set(PDFName.of('StructParents'), PDFNumber.of(0));
+    p2.node.set(PDFName.of('StructParents'), PDFNumber.of(1));
+    const xobj = ctx.register(ctx.stream('', { Type: 'XObject', Subtype: 'Form', BBox: [0, 0, 1, 1], StructParents: 3 }));
+    const annot = ctx.register(ctx.obj({ Type: 'Annot', Subtype: 'Link', Rect: [0, 0, 10, 10], StructParent: 2 }));
+    const [rootRef, docRef, listRef, itemRef, childRef, h3a] = [0, 1, 2, 3, 4, 5].map(() => ctx.nextRef());
+    const lbl = ctx.obj({ Type: 'StructElem', S: 'Lbl', P: itemRef, Pg: p1.ref, K: 0 }); // direct object
+    const onOtherPage = ctx.obj({ Type: 'MCR', Pg: p2.ref, MCID: 0 });
+    const inXObject = ctx.obj({ Type: 'MCR', Pg: p1.ref, Stm: xobj, MCID: 0 });
+    const objr = ctx.obj({ Type: 'OBJR', Obj: annot, Pg: p1.ref });
+    ctx.assign(itemRef, ctx.obj({ Type: 'StructElem', S: 'LI', P: listRef, Pg: p1.ref, K: [lbl, 1, onOtherPage, inXObject, objr, childRef] }));
+    ctx.assign(childRef, ctx.obj({ Type: 'StructElem', S: 'P', P: itemRef, Pg: p1.ref, K: 2 }));
+    ctx.assign(listRef, ctx.obj({ Type: 'StructElem', S: 'L', P: docRef, K: [itemRef] }));
+    ctx.assign(h3a, ctx.obj({ Type: 'StructElem', S: 'H3', P: docRef, Pg: p2.ref, K: 1 }));
+    const directH3 = ctx.obj({ Type: 'StructElem', S: 'H3', P: docRef, Pg: p2.ref, K: 2 });
+    ctx.assign(docRef, ctx.obj({ Type: 'StructElem', S: 'Document', P: rootRef, K: [listRef, h3a, directH3] }));
+    const page1 = ctx.obj([itemRef, itemRef, childRef]);
+    const page2 = ctx.register(ctx.obj([itemRef, h3a, docRef]));
+    const xobjArr = ctx.obj([itemRef]);
+    const leafA = ctx.register(ctx.obj({ Limits: [0, 0], Nums: [0, page1] }));
+    const leafB = ctx.register(ctx.obj({ Limits: [1, 3], Nums: [1, page2, 2, itemRef, 3, xobjArr] }));
+    ctx.assign(rootRef, ctx.obj({ Type: 'StructTreeRoot', K: docRef, ParentTree: ctx.obj({ Kids: [ctx.register(ctx.obj({ Limits: [0, 3], Kids: [leafA, leafB] }))] }), ParentTreeNextKey: 4 }));
+    doc.catalog.set(PDFName.of('StructTreeRoot'), rootRef);
+
+    expect(wrapListItemBodies(doc)).toBe(1);
+    const item = ctx.lookup(itemRef, PDFDict);
+    const kids = item.lookup(PDFName.of('K'), PDFArray).asArray();
+    expect(kids[0]).toBe(lbl); // the direct Lbl is kept as the label, not wrapped
+    expect(kids).toHaveLength(2);
+    const bodyRef = kids[1] as PDFRef;
+    expect(ctx.lookup(bodyRef, PDFDict).get(PDFName.of('S'))).toBe(PDFName.of('LBody'));
+    expect(page1.get(0)).toBe(itemRef); // the Lbl stays put, so its entry is not rewritten
+    expect(page1.get(1)).toBe(bodyRef); // integer MCID on the LI's page
+    expect(ctx.lookup(page2, PDFArray).get(0)).toBe(bodyRef); // MCR on another page
+    expect(xobjArr.get(0)).toBe(bodyRef); // MCR inside the form XObject
+    expect(ctx.lookup(leafB, PDFDict).lookup(PDFName.of('Nums'), PDFArray).get(3)).toBe(bodyRef); // OBJR
+    expect(ctx.lookup(childRef, PDFDict).get(PDFName.of('P'))).toBe(bodyRef);
+
+    // ActualText reaches direct-object elements too, and a count mismatch throws.
+    expect(setActualText(doc, 'H3', ['A', 'B'])).toBe(2);
+    expect(text(directH3.get(PDFName.of('ActualText')))).toBe('B');
+    expect(() => setActualText(doc, 'H3', ['only one'])).toThrow(/Expected 1 H3 elements, found 2/);
 });

@@ -304,15 +304,52 @@ test('clicking into a text field partly under the nav does not scroll the page',
     expect(await page.evaluate(() => window.scrollY)).toBe(before);
 });
 
+// Text spacing is checked with the web fonts blocked: the fallback fonts are
+// wider, which is the worst case (and what people get if the fonts fail to load).
+const blockWebFonts = (page: import('@playwright/test').Page) => page.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.abort());
+
 test('with text spacing increased at 320px the menu button stays fully on screen', async ({ page }) => {
+    await blockWebFonts(page);
     await page.setViewportSize({ width: 320, height: 640 });
     await page.goto('/');
     await settle(page);
     await page.addStyleTag({ content: '* { line-height: 1.5 !important; letter-spacing: .12em !important; word-spacing: .16em !important; } p { margin-bottom: 2em !important; }' });
+    await page.waitForTimeout(500); // nav links transition letter-spacing over 300ms
     const button = page.getByRole('button', { name: 'Open menu' });
     const box = (await button.boundingBox())!;
     expect(box.x).toBeGreaterThanOrEqual(0);
-    expect(box.x + box.width).toBeLessThanOrEqual(320);
+    // Room for its 2px focus ring too.
+    expect(box.x + box.width).toBeLessThanOrEqual(320 - 3);
+});
+
+for (const width of [768, 800, 830]) test(`with text spacing increased at ${width}px every nav control stays on screen`, async ({ page }) => {
+    await blockWebFonts(page);
+    await page.setViewportSize({ width, height: 700 });
+    await page.goto('/');
+    await settle(page);
+    await page.addStyleTag({ content: '* { line-height: 1.5 !important; letter-spacing: .12em !important; word-spacing: .16em !important; } p { margin-bottom: 2em !important; }' });
+    await page.waitForTimeout(500); // nav links transition letter-spacing over 300ms
+    const offscreen = await page.locator('nav > div').first().evaluate((bar) =>
+        Array.from(bar.querySelectorAll<HTMLElement>('a, button'))
+            .filter((el) => el.offsetParent !== null)
+            .map((el) => ({ name: el.textContent?.trim() || el.getAttribute('aria-label'), r: el.getBoundingClientRect() }))
+            .filter(({ r }) => r.left < 0 || r.right > window.innerWidth)
+            .map(({ name, r }) => `${name} ${Math.round(r.left)}-${Math.round(r.right)}`));
+    expect(offscreen).toEqual([]);
+});
+
+test('the submenu still tracks "Get in Touch" after the form is replaced by its confirmation', async ({ page }) => {
+    await page.goto('/partners#connect');
+    await settle(page);
+    await page.getByLabel(/Company or Organization/).fill('Acme');
+    await page.getByLabel(/Your Name/).fill('Ada Lovelace');
+    await page.getByLabel(/Work Email/).fill('ada@example.com');
+    await page.getByLabel(/What Technology/).fill('Our analytics product.');
+    await page.getByRole('button', { name: /Get in Touch/ }).click();
+    await expect(page.getByRole('heading', { name: /Thanks/ })).toBeFocused();
+    await page.locator('#connect').evaluate((el) => window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - window.innerHeight * 0.3, behavior: 'instant' }));
+    await page.getByRole('button', { name: 'For Partners sections' }).click();
+    await expect(page.locator('nav a[aria-current="location"]')).toHaveText('Get in Touch');
 });
 
 test('changing the testimonial slide by keyboard is announced, autoplay is not', async ({ page }) => {
