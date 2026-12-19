@@ -8,13 +8,18 @@
 // Chromium can emit a tagged PDF (structure tree built from the accessibility
 // tree), so printing the same HTML with tagging on keeps one source of truth.
 //
+// The printed file is then post-processed (scripts/pdf-ua-fixups.mjs) so it
+// passes the veraPDF PDF/UA-1 machine checks.
+//
 // Usage: npm run build && npm run build:syllabus-pdf
-// Then check it: npm run check:pdf
+// Then check it: npx playwright test pdf.spec.ts
 
 import { preview } from 'vite';
 import { chromium } from '@playwright/test';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
+import { readFile, writeFile } from 'node:fs/promises';
+import { applyPdfUaFixups } from './pdf-ua-fixups.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const out = path.join(root, 'public', 'ai-leaders-cohort-2-syllabus.pdf');
@@ -67,7 +72,12 @@ try {
         outline: true,
         margin: { top: '0.5in', bottom: '0.5in', left: '0.5in', right: '0.5in' },
     });
-    console.log(`Wrote ${path.relative(root, out)}`);
+    const fixed = await applyPdfUaFixups(await readFile(out), {
+        title: 'AI Leaders Cohort 2 Course Syllabus & Pacing Guide',
+        lang: 'en',
+    });
+    await writeFile(out, fixed.bytes);
+    console.log(`Wrote ${path.relative(root, out)} (${fixed.wrapped} untagged items marked as artifacts)`);
 } finally {
     await browser.close();
     await new Promise((resolve) => server.httpServer.close(resolve));

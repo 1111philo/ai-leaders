@@ -1,0 +1,182 @@
+// Post-processing for the tagged PDF that Chromium prints, closing the gaps a
+// PDF/UA-1 validator (veraPDF) reports for Chromium output:
+//
+// 1. Decorative content Chromium leaves outside the tag tree (backgrounds,
+//    borders, the aria-hidden section numbers and CSS list counters) is wrapped
+//    in /Artifact marked content, so assistive technology knows to skip it
+//    (PDF/UA-1 7.1, test 3; WCAG technique PDF4).
+// 2. Chromium's non-standard Strong and Em structure types are role-mapped to
+//    the standard Span type (PDF/UA-1 7.1, test 5).
+// 3. An XMP metadata stream carrying the title, language and PDF/UA
+//    identifier is added (PDF/UA-1 7.1, test 8).
+//
+// Only page content streams are rewritten, and only operators that are not
+// already inside marked content, so the tagged text is not touched.
+
+import { PDFDocument, PDFName, PDFArray, PDFDict, PDFRawStream, decodePDFRawStream } from 'pdf-lib';
+
+const PATH_START = new Set(['m', 're']);
+const PATH_PAINT = new Set(['f', 'F', 'f*', 'S', 's', 'B', 'B*', 'b', 'b*']);
+const PATH_PARTS = new Set(['m', 'l', 'c', 'v', 'y', 'h', 're', 'W', 'W*']);
+const TEXT_SHOW = new Set(['Tj', 'TJ', "'", '"']);
+
+/** Splits a content stream into [operands, operator] pairs, keeping source text. */
+function tokenize(src) {
+    const ops = [];
+    let operands = [];
+    let i = 0;
+    const n = src.length;
+    const isWs = (c) => c === ' ' || c === '\n' || c === '\r' || c === '\t' || c === '\f' || c === '\0';
+    const isDelim = (c) => '()<>[]{}/%'.includes(c);
+    while (i < n) {
+        const c = src[i];
+        if (isWs(c)) { i++; continue; }
+        if (c === '%') { while (i < n && src[i] !== '\n' && src[i] !== '\r') i++; continue; }
+        const start = i;
+        if (c === '(') {
+            let depth = 0;
+            for (; i < n; i++) {
+                if (src[i] === '\\') { i++; continue; }
+                if (src[i] === '(') depth++;
+                else if (src[i] === ')' && --depth === 0) { i++; break; }
+            }
+            operands.push(src.slice(start, i));
+        } else if (c === '<' && src[i + 1] === '<') {
+            let depth = 0;
+            for (; i < n; i++) {
+                if (src[i] === '<' && src[i + 1] === '<') { depth++; i++; }
+                else if (src[i] === '>' && src[i + 1] === '>') { depth--; i++; if (depth === 0) { i++; break; } }
+                else if (src[i] === '(') { // skip strings inside dictionaries
+                    let d = 0;
+                    for (; i < n; i++) {
+                        if (src[i] === '\\') { i++; continue; }
+                        if (src[i] === '(') d++;
+                        else if (src[i] === ')' && --d === 0) break;
+                    }
+                }
+            }
+            operands.push(src.slice(start, i));
+        } else if (c === '<') {
+            i = src.indexOf('>', i) + 1;
+            operands.push(src.slice(start, i));
+        } else if (c === '[') {
+            let depth = 0;
+            for (; i < n; i++) {
+                if (src[i] === '\\') { i++; continue; }
+                if (src[i] === '(') { // strings may contain brackets
+                    let d = 0;
+                    for (; i < n; i++) {
+                        if (src[i] === '\\') { i++; continue; }
+                        if (src[i] === '(') d++;
+                        else if (src[i] === ')' && --d === 0) break;
+                    }
+                    continue;
+                }
+                if (src[i] === '[') depth++;
+                else if (src[i] === ']' && --depth === 0) { i++; break; }
+            }
+            operands.push(src.slice(start, i));
+        } else if (c === '/') {
+            i++;
+            while (i < n && !isWs(src[i]) && !isDelim(src[i])) i++;
+            operands.push(src.slice(start, i));
+        } else {
+            while (i < n && !isWs(src[i]) && !isDelim(src[i])) i++;
+            const word = src.slice(start, i);
+            if (/^[+-]?(\d+\.?\d*|\.\d+)$/.test(word) || word === 'true' || word === 'false' || word === 'null') {
+                operands.push(word);
+            } else {
+                if (word === 'BI') throw new Error('Inline images are not supported by the PDF/UA fix-ups.');
+                ops.push({ operands, op: word });
+                operands = [];
+            }
+        }
+    }
+    return ops;
+}
+
+const serialize = (o) => (o.operands.length ? o.operands.join(' ') + ' ' : '') + o.op;
+
+/** Wraps painting operators that sit outside any marked content in /Artifact. */
+export function markUntaggedAsArtifact(src) {
+    const ops = tokenize(src);
+    const out = [];
+    let depth = 0;
+    let wrapped = 0;
+    for (let k = 0; k < ops.length; k++) {
+        const o = ops[k];
+        if (o.op === 'BDC' || o.op === 'BMC') depth++;
+        if (o.op === 'EMC') depth--;
+        if (depth === 0 && PATH_START.has(o.op)) {
+            // A path object runs from its first construction operator to its
+            // painting operator; marked content may only surround it whole.
+            let j = k;
+            while (j < ops.length && PATH_PARTS.has(ops[j].op)) j++;
+            const group = ops.slice(k, j + 1).map(serialize).join('\n');
+            if (j < ops.length && PATH_PAINT.has(ops[j].op)) {
+                out.push(`/Artifact BMC\n${group}\nEMC`);
+                wrapped++;
+            } else {
+                out.push(group); // a clipping path ("n"): nothing is painted
+            }
+            k = j;
+            continue;
+        }
+        if (depth === 0 && (o.op === 'Do' || o.op === 'sh' || TEXT_SHOW.has(o.op))) {
+            out.push(`/Artifact BMC\n${serialize(o)}\nEMC`);
+            wrapped++;
+            continue;
+        }
+        out.push(serialize(o));
+    }
+    return { content: out.join('\n'), wrapped };
+}
+
+function xmp({ title, lang }) {
+    const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+    return `<?xpacket begin="\uFEFF" id="W5M0MpCehiHzreSzNTczkc9d"?>
+<x:xmpmeta xmlns:x="adobe:ns:meta/">
+ <rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+  <rdf:Description rdf:about=""
+    xmlns:dc="http://purl.org/dc/elements/1.1/"
+    xmlns:pdfuaid="http://www.aiim.org/pdfua/ns/id/">
+   <dc:format>application/pdf</dc:format>
+   <dc:title><rdf:Alt><rdf:li xml:lang="x-default">${esc(title)}</rdf:li></rdf:Alt></dc:title>
+   <dc:language><rdf:Bag><rdf:li>${esc(lang)}</rdf:li></rdf:Bag></dc:language>
+   <pdfuaid:part>1</pdfuaid:part>
+  </rdf:Description>
+ </rdf:RDF>
+</x:xmpmeta>
+<?xpacket end="w"?>`;
+}
+
+/** Applies all fix-ups to PDF bytes and returns the new bytes. */
+export async function applyPdfUaFixups(bytes, { title, lang = 'en' }) {
+    const doc = await PDFDocument.load(bytes, { updateMetadata: false });
+    const ctx = doc.context;
+    let wrapped = 0;
+
+    for (const page of doc.getPages()) {
+        const contents = page.node.Contents();
+        const streams = contents instanceof PDFArray ? contents.asArray().map((r) => ctx.lookup(r)) : [contents];
+        const text = streams
+            .map((s) => Buffer.from(s instanceof PDFRawStream ? decodePDFRawStream(s).decode() : s.getContents()).toString('latin1'))
+            .join('\n');
+        const result = markUntaggedAsArtifact(text);
+        wrapped += result.wrapped;
+        const stream = ctx.flateStream(Buffer.from(result.content, 'latin1'));
+        page.node.set(PDFName.of('Contents'), ctx.register(stream));
+    }
+
+    const structRoot = doc.catalog.lookup(PDFName.of('StructTreeRoot'), PDFDict);
+    const roleMap = structRoot.lookup(PDFName.of('RoleMap')) ?? ctx.obj({});
+    roleMap.set(PDFName.of('Strong'), PDFName.of('Span'));
+    roleMap.set(PDFName.of('Em'), PDFName.of('Span'));
+    structRoot.set(PDFName.of('RoleMap'), roleMap);
+
+    const metadata = ctx.stream(xmp({ title, lang }), { Type: 'Metadata', Subtype: 'XML' });
+    doc.catalog.set(PDFName.of('Metadata'), ctx.register(metadata));
+
+    const out = await doc.save({ useObjectStreams: true });
+    return { bytes: out, wrapped };
+}

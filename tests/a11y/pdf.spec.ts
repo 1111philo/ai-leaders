@@ -2,7 +2,9 @@ import { test, expect } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { PDFArray, PDFBool, PDFDict, PDFDocument, PDFName, PDFRef, PDFString, PDFHexString } from 'pdf-lib';
+import { PDFArray, PDFBool, PDFDict, PDFDocument, PDFName, PDFRef, PDFString, PDFHexString, PDFRawStream, decodePDFRawStream } from 'pdf-lib';
+// @ts-expect-error -- plain JavaScript build helper without type declarations
+import { markUntaggedAsArtifact } from '../../scripts/pdf-ua-fixups.mjs';
 
 // The Cohort 2 syllabus PDF linked from /report. Title II covers conventional
 // electronic documents as well as web pages. Checks follow WCAG 2.1 via the
@@ -57,4 +59,51 @@ test('the Cohort 2 syllabus PDF is tagged, titled and has a language', async () 
     for (const figure of tags.filter((t) => t.type === 'Figure')) {
         expect(figure.alt, 'every Figure has alternative text').toBeTruthy();
     }
+});
+
+test('the syllabus PDF carries PDF/UA metadata and maps its custom tags', async () => {
+    const pdf = await PDFDocument.load(readFileSync(PDF_PATH), { updateMetadata: false });
+    const ctx = pdf.context;
+    const metadata = ctx.lookup(pdf.catalog.get(PDFName.of('Metadata')));
+    expect(metadata, 'XMP metadata stream').toBeTruthy();
+    const xmp = Buffer.from(decodePDFRawStream(metadata as PDFRawStream).decode()).toString('utf8');
+    expect(xmp).toContain('<pdfuaid:part>1</pdfuaid:part>');
+    expect(xmp).toContain('AI Leaders Cohort 2 Course Syllabus &amp; Pacing Guide');
+
+    const structRoot = pdf.catalog.lookup(PDFName.of('StructTreeRoot'), PDFDict);
+    const roleMap = structRoot.lookup(PDFName.of('RoleMap'), PDFDict);
+    expect(roleMap.get(PDFName.of('Strong'))).toBe(PDFName.of('Span'));
+    expect(roleMap.get(PDFName.of('Em'))).toBe(PDFName.of('Span'));
+});
+
+test('no page content in the syllabus PDF sits outside tags or artifacts', async () => {
+    const pdf = await PDFDocument.load(readFileSync(PDF_PATH), { updateMetadata: false });
+    for (const [index, page] of pdf.getPages().entries()) {
+        const contents = page.node.Contents();
+        const streams = contents instanceof PDFArray ? contents.asArray().map((r) => pdf.context.lookup(r)) : [contents];
+        for (const stream of streams) {
+            const src = Buffer.from(decodePDFRawStream(stream as PDFRawStream).decode()).toString('latin1');
+            // Re-running the fix-up on already fixed content must find nothing to wrap.
+            expect(markUntaggedAsArtifact(src).wrapped, `page ${index + 1}`).toBe(0);
+        }
+    }
+});
+
+test('the artifact fix-up wraps only content outside marked content', () => {
+    const src = [
+        'q 1 0 0 1 0 0 cm',
+        '0 0 10 10 re f',
+        '/P <</MCID 0>> BDC BT /F1 12 Tf (Hello) Tj ET EMC',
+        'BT /F1 12 Tf (01) Tj ET',
+        '0 0 5 5 re W n',
+        '/Im1 Do Q',
+    ].join('\n');
+    const { content, wrapped } = markUntaggedAsArtifact(src);
+    expect(wrapped).toBe(3); // the fill, the "01" text and the image
+    expect(content).toContain('/Artifact BMC\n0 0 10 10 re\nf\nEMC');
+    expect(content).toContain('/Artifact BMC\n(01) Tj\nEMC');
+    expect(content).toContain('/Artifact BMC\n/Im1 Do\nEMC');
+    expect(content).toContain('(Hello) Tj'); // tagged text is untouched
+    expect(content).not.toContain('/Artifact BMC\n(Hello)');
+    expect(content).toContain('0 0 5 5 re\nW\nn'); // clipping paths are not wrapped
 });
