@@ -13,7 +13,7 @@
 <style>
 /* Layout: black welcome band, then one centered card that steps through five orientation stops, ending in a graded quiz and a screenshot-ready score card. */
 :root{
-  --bg:#FFFFFF; --surface:#FFFFFF; --soft:#F4F3F6; --ink:#0B0B0D; --muted:#5A5862; --line:#E2E1E6;
+  --bg:#FFFFFF; --surface:#FFFFFF; --soft:#F4F3F6; --ink:#0B0B0D; --muted:#5A5862; --line:#E2E1E6; --field-line:#8A8893;
   --purple:#6A2BD9; --purple-text:#5B21C8; --purple-soft:#F1EBFC; --blue:#6A2BD9; --lime:#C4F135; --lime-ink:#1B2104;
   --good:#1A7A43; --good-soft:#E3F5EA; --bad:#C03545; --bad-soft:#FBE7EA;
   --black:#0B0B0D; --purple-fill:#6A2BD9; --rule-accent:#C4F135;
@@ -22,11 +22,11 @@
   --f-mono:"JetBrains Mono",ui-monospace,"SFMono-Regular",Menlo,monospace;
 }
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
-  --bg:#0B0B0D; --surface:#141417; --soft:#1C1C21; --ink:#F4F4F6; --muted:#A3A1AC; --line:#2A2A31;
+  --bg:#0B0B0D; --surface:#141417; --soft:#1C1C21; --ink:#F4F4F6; --muted:#A3A1AC; --line:#2A2A31; --field-line:#6B6A74;
   --purple:#8E5CF5; --purple-text:#B898FF; --purple-soft:#211A33; --blue:#8E5CF5; --lime:#C4F135; --lime-ink:#1B2104;
   --good:#5BD68B; --good-soft:#123222; --bad:#FF7F8C; --bad-soft:#3A1720; --black:#000000; --purple-fill:#7B3FE4; --rule-accent:#5B21C8; color-scheme:dark}}
 :root[data-theme="dark"]{
-  --bg:#0B0B0D; --surface:#141417; --soft:#1C1C21; --ink:#F4F4F6; --muted:#A3A1AC; --line:#2A2A31;
+  --bg:#0B0B0D; --surface:#141417; --soft:#1C1C21; --ink:#F4F4F6; --muted:#A3A1AC; --line:#2A2A31; --field-line:#6B6A74;
   --purple:#8E5CF5; --purple-text:#B898FF; --purple-soft:#211A33; --blue:#8E5CF5; --lime:#C4F135; --lime-ink:#1B2104;
   --good:#5BD68B; --good-soft:#123222; --bad:#FF7F8C; --bad-soft:#3A1720; --black:#000000; --purple-fill:#7B3FE4; --rule-accent:#5B21C8; color-scheme:dark}
 
@@ -133,7 +133,7 @@ h3,.howto h4{font-size:19px;font-weight:600}
 .q legend .qn{font:500 13px var(--f-mono);color:var(--purple-text);padding-top:3px;white-space:nowrap}
 fieldset.q{margin:0;min-width:0}
 .opts{display:grid;gap:8px}
-.opt{display:grid;grid-template-columns:20px 1fr;gap:10px;align-items:start;border:1px solid var(--line);border-radius:10px;padding:10px 12px;cursor:pointer}
+.opt{display:grid;grid-template-columns:20px 1fr;gap:10px;align-items:start;border:1px solid var(--field-line);border-radius:10px;padding:10px 12px;cursor:pointer}
 .opt input{margin:3px 0 0;accent-color:var(--purple);width:16px;height:16px}
 .opt:has(input:checked){border-color:var(--purple);background:var(--soft)}
 .opt.right,.opt.right:has(input:checked){border-color:var(--good);background:var(--good-soft)}
@@ -147,7 +147,7 @@ fieldset.q{margin:0;min-width:0}
 .fb.no{background:var(--bad-soft);color:var(--bad)}
 .namefield{display:grid;gap:6px}
 .namefield label{font-weight:700}
-.namefield input{font:500 16px var(--f-body);padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink)}
+.namefield input{font:500 16px var(--f-body);padding:12px 14px;border:1px solid var(--field-line);border-radius:10px;background:var(--surface);color:var(--ink)}
 .err{color:var(--bad);font-size:14.5px;font-weight:600}
 
 /* Try-again card */

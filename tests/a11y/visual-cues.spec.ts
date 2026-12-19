@@ -60,3 +60,33 @@ test('partner logo links start with the text shown in the logo', async ({ page }
     await expect(page.getByRole('link', { name: /^UIC, University of Illinois Chicago/ })).toHaveCount(1);
     await expect(page.getByRole('link', { name: /^LA Tech, Louisiana Tech University/ })).toHaveCount(1);
 });
+
+test('report course map stats stay inside their cards with text spacing at desktop width', async ({ page }) => {
+    await page.goto('/report');
+    await settle(page);
+    await page.addStyleTag({ content: '* { line-height: 1.5 !important; letter-spacing: 0.12em !important; word-spacing: 0.16em !important; } p { margin-bottom: 2em !important; }' });
+    await page.waitForTimeout(200);
+    const spill = await page.locator('.report .course .c-m').evaluateAll((rows) =>
+        rows.flatMap((row) => {
+            const box = row.getBoundingClientRect();
+            return [...row.children].filter((c) => c.getBoundingClientRect().right > box.right + 1).map((c) => c.textContent);
+        }));
+    expect(spill).toEqual([]);
+});
+
+test('orientation form field borders meet 3:1', async ({ page }) => {
+    for (const scheme of ['light', 'dark'] as const) {
+        await page.emulateMedia({ colorScheme: scheme });
+        await page.goto('/orientation/');
+        await page.waitForLoadState('networkidle');
+        const ratio = await page.locator('#pname').evaluate((el) => {
+            const rgb = (s: string) => s.match(/\d+(\.\d+)?/g)!.slice(0, 3).map(Number);
+            const lum = ([r, g, b]: number[]) => [r, g, b].map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; })
+                .reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i], 0);
+            const border = lum(rgb(getComputedStyle(el).borderTopColor));
+            const fill = lum(rgb(getComputedStyle(el).backgroundColor));
+            return (Math.max(border, fill) + 0.05) / (Math.min(border, fill) + 0.05);
+        });
+        expect(ratio, scheme).toBeGreaterThanOrEqual(3);
+    }
+});

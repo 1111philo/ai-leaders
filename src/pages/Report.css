@@ -77,7 +77,7 @@
 .report .course .c-n{font-size:12px;font-weight:600;color:var(--indigo);letter-spacing:.08em;text-transform:uppercase}
 .report .course .c-t{font-size:17px;font-weight:700;letter-spacing:-.02em;line-height:1.2}
 .report .course .c-d{font-size:13px;color:var(--muted);line-height:1.4;flex:1}
-.report .course .c-m{display:flex;gap:12px;font-size:12px;color:var(--dim);border-top:1px solid var(--line);padding-top:10px}
+.report .course .c-m{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:12px;color:var(--dim);border-top:1px solid var(--line);padding-top:10px}
 .report .course .c-m b{display:block;color:var(--fg);font-size:18px;letter-spacing:-.02em}
 .report .course .c-f{font-size:12px;color:var(--dim)}
 .report .course.added{border-style:dashed}

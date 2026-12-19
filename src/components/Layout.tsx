@@ -303,7 +303,7 @@ const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
                                                             handleAnchorClick(e, link.href);
                                                             setOpenMenu(null);
                                                         }}
-                                                        className={`block px-5 py-2.5 text-sm transition-colors focus:outline-none focus-visible:bg-white/10 focus-visible:text-white ${activeSection === link.id
+                                                        className={`block px-5 py-2.5 text-sm transition-colors focus:outline-none focus-visible:bg-white/10 focus-visible:text-white focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white ${activeSection === link.id
                                                             ? 'text-white'
                                                             : 'text-zinc-300 hover:text-white hover:bg-white/5'
                                                             }`}
