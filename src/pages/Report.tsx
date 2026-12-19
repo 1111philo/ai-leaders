@@ -144,6 +144,8 @@ function initSyllabusViewer(container: HTMLElement): () => void {
         const open = viewer.classList.toggle('open');
         btn.textContent = open ? 'Collapse' : 'Expand';
         btn.setAttribute('aria-expanded', String(open));
+        // Bring the collapsed viewer back into view without leaving the focused
+        // button under the fixed nav (html scroll-padding-top accounts for it).
         if (!open) viewer.scrollIntoView({ block: 'start' });
     };
     btn.addEventListener('click', onClick);

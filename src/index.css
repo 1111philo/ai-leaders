@@ -41,3 +41,17 @@ body {
 .grecaptcha-badge {
   visibility: hidden;
 }
+/* Keep focused elements and scrolled-to sections clear of the fixed nav
+   (WCAG 2.4.7; 2.4.11 in WCAG 2.2). Layout sets --nav-height. */
+html {
+  scroll-padding-top: calc(var(--nav-height, 72px) + 12px);
+}
+
+/* Many controls replace the outline with a box-shadow ring, which forced-colors
+   mode (Windows High Contrast) removes. Restore a system-colour outline there. */
+@media (forced-colors: active) {
+  :focus-visible {
+    outline: 2px solid CanvasText !important;
+    outline-offset: 2px;
+  }
+}

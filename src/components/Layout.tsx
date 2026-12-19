@@ -33,7 +33,13 @@ const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
     useEffect(() => {
         const bar = navBarRef.current;
         if (!bar) return;
-        const measure = () => setNavHeight(bar.getBoundingClientRect().height);
+        const measure = () => {
+            const height = bar.getBoundingClientRect().height;
+            setNavHeight(height);
+            // Exposed to CSS so scroll-padding-top keeps focused elements and
+            // scrolled-to sections out from under the fixed nav (WCAG 2.4.7).
+            document.documentElement.style.setProperty('--nav-height', `${height}px`);
+        };
         measure();
         const observer = new ResizeObserver(measure);
         observer.observe(bar);
@@ -98,6 +104,43 @@ const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
             window.removeEventListener('keydown', onKeyDown);
         };
     }, [isMobileMenuOpen]);
+
+    // Browsers only scroll a newly focused element if it is off-screen, so a
+    // control sitting under the fixed nav stays hidden (common when tabbing
+    // backwards). Nudge the page so the focused element clears the nav
+    // (WCAG 2.4.7; 2.4.11 in WCAG 2.2).
+    useEffect(() => {
+        const onFocusIn = (e: FocusEvent) => {
+            const el = e.target as HTMLElement | null;
+            const bar = navBarRef.current;
+            if (!el || !bar || el === document.body || el.closest('nav')) return;
+            if (getComputedStyle(el).position === 'fixed') return; // e.g. the skip link
+            const navBottom = bar.getBoundingClientRect().bottom;
+            const rect = el.getBoundingClientRect();
+            if (rect.height === 0 || rect.top >= navBottom) return;
+            // Skip elements taller than the space below the nav (e.g. <main>
+            // when focused by a route change): their top is in view already.
+            if (rect.height > window.innerHeight - navBottom) return;
+            window.scrollBy({ top: rect.top - navBottom - 12, behavior: 'instant' });
+        };
+        document.addEventListener('focusin', onFocusIn);
+        return () => document.removeEventListener('focusin', onFocusIn);
+    }, []);
+
+    // A submenu opened by hovering must be dismissible without moving the
+    // pointer (WCAG 1.4.13), so listen for Escape on the document, not only
+    // when focus is inside the menu item.
+    useEffect(() => {
+        if (!openMenu) return;
+        const onKeyDown = (e: KeyboardEvent) => {
+            if (e.key !== 'Escape') return;
+            const item = document.activeElement?.closest('nav li');
+            setOpenMenu(null);
+            item?.querySelector<HTMLButtonElement>('button[aria-expanded]')?.focus();
+        };
+        document.addEventListener('keydown', onKeyDown);
+        return () => document.removeEventListener('keydown', onKeyDown);
+    }, [openMenu]);
 
     // Single-page navigation doesn't load a new document, so the browser keeps
     // the old scroll position and focus is left on a link that no longer exists.
@@ -189,7 +232,15 @@ const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
             >
                 Skip to main content
             </a>
-            <nav aria-label="Main navigation" className={`fixed w-full z-50 transition-all duration-300 ${isScrolled ? 'bg-black/80 backdrop-blur-md border-b border-white/30' : 'bg-transparent'}`}>
+            <nav
+                aria-label="Main navigation"
+                onBlur={(e) => {
+                    // Tabbing past the last menu link would otherwise move focus
+                    // onto page content hidden behind the open menu (WCAG 2.4.3).
+                    const next = e.relatedTarget as Node | null;
+                    if (isMobileMenuOpen && next && !e.currentTarget.contains(next)) setIsMobileMenuOpen(false);
+                }}
+                className={`fixed w-full z-50 transition-all duration-300 ${isScrolled ? 'bg-black/80 backdrop-blur-md border-b border-white/30' : 'bg-transparent'}`}>
                 <div ref={navBarRef} className="container mx-auto px-4 md:px-6 py-4 flex justify-between items-center">
                     <Link to="/" className="text-xl md:text-2xl font-bold tracking-tighter cursor-pointer" onClick={() => window.scrollTo({ top: 0, behavior: scrollBehavior() })}>AI LEADERS</Link>
                     <ul className="hidden md:flex space-x-8 text-sm font-medium list-none m-0 p-0">
@@ -332,7 +383,13 @@ const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
                             transition={{ duration: 0.2 }}
                             className="md:hidden overflow-hidden bg-black/95 backdrop-blur-md border-t border-white/30"
                         >
-                            <div className="container mx-auto px-4 py-4 space-y-6">
+                            {/* The menu can be taller than a short or zoomed viewport and the
+                                page behind it is scroll-locked, so the menu scrolls itself
+                                (WCAG 1.4.10). */}
+                            <div
+                                className="container mx-auto px-4 py-4 space-y-6 overflow-y-auto overscroll-contain"
+                                style={{ maxHeight: `calc(100dvh - ${navHeight ?? 72}px)` }}
+                            >
                                 {primaryNav.map((item) => (
                                     <div key={item.path}>
                                         <Link

@@ -105,3 +105,80 @@ test('an unknown lesson shows "Lesson not found" instead of loading forever', as
     await expect(page.getByText('Loading lesson...')).toHaveCount(0);
     await expect(page.getByRole('link', { name: 'Browse all lessons' })).toHaveAttribute('href', '/lessons');
 });
+
+test('the mobile menu scrolls when it is taller than the screen (400% zoom size)', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 256 });
+    await page.goto('/');
+    await settle(page);
+    await page.getByRole('button', { name: 'Open menu' }).click();
+    const menu = page.locator('#mobile-menu');
+    await expect(menu).toBeVisible();
+    // The last link (Login) must be reachable by scrolling the menu itself.
+    const login = menu.getByRole('link', { name: 'Login' });
+    await login.scrollIntoViewIfNeeded();
+    await expect(login).toBeInViewport();
+});
+
+test('tabbing past the last mobile menu link closes the menu', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 700 });
+    await page.goto('/');
+    await settle(page);
+    await page.getByRole('button', { name: 'Open menu' }).click();
+    await page.locator('#mobile-menu').getByRole('link', { name: 'Login' }).focus();
+    await page.keyboard.press('Tab');
+    await expect(page.locator('#mobile-menu')).toHaveCount(0);
+    // Focus is on content that is no longer covered by the menu.
+    const covered = await page.evaluate(() => {
+        const el = document.activeElement as HTMLElement;
+        const r = el.getBoundingClientRect();
+        const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+        return !!hit && !!hit.closest('nav') && !el.closest('nav');
+    });
+    expect(covered).toBe(false);
+});
+
+test('a submenu opened by hovering closes with Escape without moving the pointer', async ({ page }) => {
+    await page.goto('/');
+    await settle(page);
+    await page.getByRole('link', { name: 'For Partners', exact: true }).first().hover();
+    const toggle = page.getByRole('button', { name: 'For Partners sections' });
+    await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    await page.keyboard.press('Escape');
+    await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+});
+
+test('focused controls are not hidden behind the fixed nav', async ({ page }) => {
+    for (const path of ['/', '/partners', '/universities', '/report']) {
+        await page.goto(path);
+        await settle(page);
+        await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+        // Walk backwards through the page: reverse tabbing is where the fixed
+        // nav used to cover the focused control.
+        for (let i = 0; i < 40; i++) {
+            await page.keyboard.press('Shift+Tab');
+            const hidden = await page.evaluate(() => {
+                const el = document.activeElement as HTMLElement | null;
+                if (!el || el === document.body || el.closest('nav') || getComputedStyle(el).position === 'fixed') return null;
+                const r = el.getBoundingClientRect();
+                if (r.width === 0 || r.height === 0) return null;
+                const nav = document.querySelector('nav')!.getBoundingClientRect();
+                // Only judge elements that overlap the nav bar's area.
+                if (r.top >= nav.bottom || r.bottom <= 0) return null;
+                const shown = r.bottom - nav.bottom;
+                return shown < 1 ? `${el.tagName}#${el.id} [${Math.round(r.top)},${Math.round(r.bottom)} nav ${Math.round(nav.bottom)}] "${(el.textContent || (el as HTMLInputElement).name || '').trim().slice(0, 40)}"` : null;
+            });
+            expect(hidden, `${path}: focused element hidden under the nav`).toBeNull();
+        }
+    }
+});
+
+test('in forced-colors mode focused controls still show an outline', async ({ page }) => {
+    await page.emulateMedia({ forcedColors: 'active' });
+    await page.goto('/partners');
+    await settle(page);
+    await page.locator('#company').focus();
+    await page.keyboard.press('Shift+Tab');
+    await page.keyboard.press('Tab');
+    const style = await page.locator('#company').evaluate((el) => getComputedStyle(el).outlineStyle);
+    expect(style).not.toBe('none');
+});
