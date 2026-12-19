@@ -284,3 +284,44 @@ test('the list-body fix-up keeps the parent tree right for every kind of content
     expect(text(directH3.get(PDFName.of('ActualText')))).toBe('B');
     expect(() => setActualText(doc, 'H3', ['only one'])).toThrow(/Expected 1 H3 elements, found 2/);
 });
+
+test('the list-body fix-up keeps loose content in reading order and rejects what it cannot fix', async () => {
+    const build = async (kids: (c: PDFDocument['context'], page: PDFRef, item: PDFRef) => unknown[], direct = false) => {
+        const doc = await PDFDocument.create();
+        const ctx = doc.context;
+        const page = doc.addPage();
+        page.node.set(PDFName.of('StructParents'), PDFNumber.of(0));
+        const [rootRef, listRef, itemRef] = [0, 1, 2].map(() => ctx.nextRef());
+        const item = ctx.obj({ Type: 'StructElem', S: 'LI', P: listRef, Pg: page.ref, K: kids(ctx, page.ref, itemRef) as never });
+        if (!direct) ctx.assign(itemRef, item);
+        ctx.assign(listRef, ctx.obj({ Type: 'StructElem', S: 'L', P: rootRef, K: [direct ? item : itemRef] }));
+        const slots = ctx.obj([itemRef, itemRef, itemRef, itemRef]);
+        ctx.assign(rootRef, ctx.obj({ Type: 'StructTreeRoot', K: listRef, ParentTree: ctx.obj({ Nums: [0, slots] }), ParentTreeNextKey: 1 }));
+        doc.catalog.set(PDFName.of('StructTreeRoot'), rootRef);
+        return { doc, ctx, itemRef, slots };
+    };
+    const types = (ctx: PDFDocument['context'], itemRef: PDFRef) =>
+        ctx.lookup(itemRef, PDFDict).lookup(PDFName.of('K'), PDFArray).asArray().map((k) => {
+            const d = ctx.lookup(k as PDFRef, PDFDict);
+            const kk = d.get(PDFName.of('K'));
+            return `${(d.get(PDFName.of('S')) as PDFName).decodeText()}(${kk instanceof PDFArray ? kk.asArray().map(String).join(',') : String(kk)})`;
+        });
+
+    // [MCID 0, Lbl(1), LBody(2), MCID 3]: loose content before and after the
+    // existing parts stays where it was.
+    const a = await build((ctx, pg, item) => [
+        0,
+        ctx.register(ctx.obj({ Type: 'StructElem', S: 'Lbl', P: item, Pg: pg, K: 1 })),
+        ctx.register(ctx.obj({ Type: 'StructElem', S: 'LBody', P: item, Pg: pg, K: 2 })),
+        3,
+    ]);
+    expect(wrapListItemBodies(a.doc)).toBe(1);
+    expect(types(a.ctx, a.itemRef)).toEqual(['LBody(0)', 'Lbl(1)', 'LBody(2)', 'LBody(3)']);
+    const kids = a.ctx.lookup(a.itemRef, PDFDict).lookup(PDFName.of('K'), PDFArray);
+    expect(a.slots.get(0)).toBe(kids.get(0));
+    expect(a.slots.get(3)).toBe(kids.get(3));
+
+    // A list item that is a direct object can't be pointed at by a new LBody.
+    const b = await build(() => [0], true);
+    expect(() => wrapListItemBodies(b.doc)).toThrow(/direct object/);
+});

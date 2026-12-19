@@ -108,3 +108,26 @@ test('legacy URLs redirect to their pages', async ({ page }) => {
     await page.goto('/edu-partners');
     await expect(page).toHaveURL(/\/universities$/);
 });
+
+// The routes above are scanned at 1280x800. Phones get a different layout
+// (the mobile menu, stacked sections), so scan the main pages there too.
+const MOBILE_ROUTES = ['/', '/partners', '/universities', '/lessons', '/lessons/0.1-professional-communication-typing-clarity', '/graduation', '/report', '/orientation/'];
+for (const path of MOBILE_ROUTES) {
+    test(`${path} has no axe-core WCAG 2.1 A/AA violations at 375x667`, async ({ page }) => {
+        await page.setViewportSize({ width: 375, height: 667 });
+        await page.goto(path);
+        await settle(page);
+        expect(await axeViolations(page)).toEqual([]);
+    });
+}
+
+for (const path of ['/', '/partners']) {
+    test(`${path} has no axe-core WCAG 2.1 A/AA violations with the mobile menu open`, async ({ page }) => {
+        await page.setViewportSize({ width: 375, height: 667 });
+        await page.goto(path);
+        await settle(page);
+        await page.getByRole('button', { name: 'Open menu' }).click();
+        await expect(page.locator('#mobile-menu')).toBeVisible();
+        expect(await axeViolations(page)).toEqual([]);
+    });
+}

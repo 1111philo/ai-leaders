@@ -1,9 +1,12 @@
 # Accessibility review and verification: ai-leaders.org
 
 **Status: draft for review. This is not a statement of full conformance.**
-The fixes and checks below resolve every issue in the December 18, 2026 engineering
-review (R1–R9), plus the further issues our own audit found. Several WCAG criteria
-still need manual or specialist review before anyone can claim conformance. See
+The changes below address each item in the December 18, 2026 engineering review (R1–R9),
+plus further issues our own audit and verification found. Independent verification
+confirmed the fixes up to build e066602, and a check of the later fixes (9076cf1) also confirmed them; the last small changes
+were checked only by the regression suite (see [Independent verification](#independent-verification)).
+Several WCAG criteria still need manual or specialist review before anyone can claim
+conformance; see the [coverage table](#coverage-by-success-criterion) and
 [What still needs manual or specialist review](#what-still-needs-manual-or-specialist-review).
 
 - Branch: `claude/awesome-turing-4cur26` (baseline `f50cc8c`, the code the live site runs)
@@ -26,8 +29,8 @@ still need manual or specialist review before anyone can claim conformance. See
 - **Target: WCAG 2.1 Level AA**, for web pages and for conventional electronic
   documents such as PDFs. This is the technical standard in the DOJ's ADA Title II web rule
   (28 CFR 35.200).
-- **Compliance dates.** An interim final rule published April 20, 2026 (91 FR 20902)
-  moved the dates to April 26, 2027 for public entities serving 50,000 people or more, and to
+- **Compliance dates.** Secondary sources report that an interim final rule (reported as
+  91 FR 20902, published April 20, 2026) moved the dates to April 26, 2027 for public entities serving 50,000 people or more, and to
   April 26, 2028 for smaller entities and special districts. The required standard did
   not change. Secondary sources ([UPCEA](https://upcea.edu/doj-extends-accessibility-deadline-to-april-2027-policy-matters-april-2026/),
   [Accessible.org](https://accessible.org/news/doj-extends-ada-title-ii-web-compliance-deadline/),
@@ -103,15 +106,17 @@ these methods:
    - Animations still running after 5 seconds, with and without reduced motion.
    - PDF structure.
 
-   214 tests run on every pull request (`.github/workflows/accessibility.yml`). The suite itself is
+   225 tests run on every pull request (`.github/workflows/accessibility.yml`). axe runs on every route
+   at 1280x800 and, for eight routes (and the open mobile menu on two of them), at 375x667. The suite itself is
    type-checked in CI (`npm run typecheck:tests`).
 3. **Contrast measurement in the browser.** Colours are computed after the oklch
    colours are resolved, against the real background. This covers the pairs from R4 and the new colours.
-4. **Independent multi-method audit of the baseline.** Six agents, each using one
-   method: axe and automation, keyboard and focus, reflow and visual, semantics and
-   screen-reader proxy, code review by success criterion, and documents. Each finding was then
-   adversarially re-checked, and a completeness critic reviewed the whole. This found
-   issues the December 18 review did not list.
+4. **Independent multi-method audit of the baseline.** Six methods were planned: axe and
+   automation, keyboard and focus, reflow and visual, semantics and screen-reader proxy, code
+   review by success criterion, and documents. A usage limit stopped the run: five methods
+   finished, the documents method did not finish, and the adversarial re-check and the
+   completeness critic did not run. Each finding from the five methods was reproduced or
+   examined by hand before it was fixed. This found issues the December 18 review did not list.
 5. **Independent post-fix verification of the fixed build.** Five agents: a keyboard walk at
    desktop, phone and a 400% zoom proxy; visual checks (reflow, real CSS zoom, text spacing, contrast, motion and
    forced colours); semantics and accessibility-tree inspection; and a code review of the
@@ -124,8 +129,13 @@ these methods:
 6. **PDF checks.**
    - pdf-lib structure checks (title, `/Lang`, `MarkInfo`, `DisplayDocTitle`, heading order, lists, figure alt text).
    - [veraPDF](https://verapdf.org/) 1.28.2 with the PDF/UA-1 profile, also run as a separate CI job (`tests/verapdf/pom.xml`).
-   - `pdfinfo`, plus a page-by-page render comparison to confirm the PDF looks the same as before.
-7. **Live comparison.** The same checks were run read-only against https://ai-leaders.org.
+   - `pdfinfo`, plus a page-by-page render comparison against the original: same content and colours,
+     with small differences in line wrapping and spacing in the regenerated PDF.
+7. **Live comparison.** A subset of the checks (axe on the main routes, titles, the lesson and
+   "View All Portfolios" flows, and the partner form labels) was run read-only against
+   https://ai-leaders.org. The live CSS, `/orientation/` page and PDF are byte-identical to the
+   baseline, so the other baseline results (for example the 21 lesson pages) were measured on a
+   local build of `f50cc8c`.
    No forms were submitted on the live site.
 
 What we could **not** do here: test with a real screen reader (NVDA, JAWS,
@@ -147,17 +157,20 @@ build-time environment.
 | `/partners` | color-contrast (3), label-content-name-mismatch (2) | none |
 | `/universities` | color-contrast (7) | none |
 | `/lessons` | color-contrast (25) | none |
-| 21 lesson pages | color-contrast (21 in total) | none |
+| 21 lesson pages † | color-contrast (21 in total) | none |
 | `/graduation` | color-contrast (18) | none |
 | `/orientation/` | label-content-name-mismatch (6) | none |
 | `/report` | none | none |
-| Distinct titles across the 21 lesson pages | 1 (generic home title) | 21 |
-| Lesson pages that scroll themselves on direct load | 21 of 21 | 0 |
+| Distinct titles across the 21 lesson pages † | 1 (generic home title) | 21 |
+| Lesson pages that scroll themselves on direct load † | 21 of 21 | 0 |
 | `/lessons` to lesson 0.1: heading in view after 1.5 s | No (scrollY 365, `h1` at -104 px, focus on `body`) | Yes (scrollY 0, focus on `h1`) |
 | Home "View All Portfolios" to `/graduation` | Landed at scrollY 242 with focus on `body` (in our scripted path) | scrollY 0, focus on `h1` |
 | `/partners` form: visible required markers | None | "(required)" on every field |
 | `/nope` and an unknown lesson | Empty page, or "Loading lesson..." forever | "Page not found" / "Lesson not found" with a link back |
 | Syllabus PDF, veraPDF PDF/UA-1 | Fail (6 rules; ~8,000 failed checks; no tags, no language) | Pass |
+
+† Measured on a local build of the baseline (`f50cc8c`), not on ai-leaders.org: our live run
+used a mistyped lesson address. The other rows were measured on the live site.
 
 Notes on the spot checks in the request:
 
@@ -168,8 +181,9 @@ Notes on the spot checks in the request:
 - **"View All Portfolios" opened at the top in your path.** In our scripted path
   (scroll to the button, then activate it), the live page landed partway down with focus on
   `body`. The independent keyboard audit saw the same thing. The outcome depends on scroll
-  position and timing, which explains the different observations. The fix now resets the
-  scroll position and moves focus to the heading on every route change.
+  position and timing, which explains the different observations. The fix now starts each new
+  page at the top and moves focus to its heading (on back/forward, the browser restores the
+  previous position instead).
 - **No visible required markers on `/partners`.** Reproduced and fixed. We also tested
   required status and submission behaviour on the fixed build with stubbed services: empty submit,
   invalid email and success all work. We did not submit the live form.
@@ -178,8 +192,8 @@ Notes on the spot checks in the request:
 
 ### Regression suite
 
-`npm run test:a11y`: 214 tests, all passing on the fixed build in Chromium. `npx tsc -b` and
-`npm run typecheck:tests` pass. veraPDF 1.28.2 reports PASS for the syllabus PDF on PDF/UA-1. `npm run lint` reports 2 errors that already existed at baseline, both outside this change
+`npm run test:a11y`: 225 tests, all passing on the fixed build in Chromium. `npx tsc -b` and
+`npm run typecheck:tests` pass. veraPDF 1.28.2 reports PASS for the syllabus PDF on PDF/UA-1. `npm run lint` reports 2 errors that already existed at baseline, on lines this branch does not touch
 (`Layout.tsx` setState inside an effect, and `services/ai.ts` `any`).
 
 ### Independent verification
@@ -222,7 +236,9 @@ failure, but it was tidied anyway. The critic's gap check added these, all now f
 It also flagged untested areas, which are listed under manual review below.
 
 **Post-fix verification, round 2 (build 9d50a46).** Four methods, each with an adversarial
-verifier, and a critic. 75 fixes were confirmed working across the methods.
+verifier, and a critic. Across the four methods there were 75 confirmations of the roughly 18
+fixes under test (most fixes were checked by more than one method). The same round found that
+several of those fixes were only partly working; those problems are listed below.
 
 | Method | Fixes confirmed working | Problems confirmed | Of those, caused by this branch |
 | --- | --- | --- | --- |
@@ -256,19 +272,26 @@ verifier, and a critic. 75 fixes were confirmed working across the methods.
 - **Advisory.** The scroll-clear-of-the-nav nudge still fired on mouse clicks into text fields,
   because text fields match `:focus-visible` on mouse focus too.
 
-All of these were fixed in e066602, each with a regression test that fails on the code before the
-fix, except the PDF soft line-break joins (see [Remaining issues](#remaining-issues)). The
+All of these were fixed in e066602, except the PDF soft line-break joins (see
+[Remaining issues](#remaining-issues)). 14 of the 15 new or changed regression tests failed on the
+code before the fix. The 320 px quiz test did not at first: the overflow only appears with wider
+fallback fonts, so the test was changed to force a wider font, and it then failed on the old code.
+The orientation intro wording has no test. The
 critic also noted limits on the round 2 evidence:
 - every method used Chromium only, with no real screen reader;
 - 1.4.4 at 200% desktop zoom, 1.3.4 landscape, alt-text quality and 3.2.3/3.2.4 consistency
   between the orientation page and the app were not tested;
 - some fixes were confirmed by reading the code rather than by behaviour: the tutor "Thinking…"
-  pulse under a slow reply, and the old fragment crash, because no build that crashed was served.
+  pulse under a slow reply, and the old fragment crash, because no build that crashed was served;
+- the old swallowed mouse clicks could not be reproduced (that build was not served either);
+- the inquiry success panel was reached only with reCAPTCHA stubbed, never with the real service;
+- cross-page links in the mobile menu were tested on one link, and tutor rendering on 3 of the 21 lessons.
 
 **Post-fix verification, round 3 (build e066602).** Two methods, each with an adversarial
 verifier: behaviour (keyboard, mouse, 1280/375/320 px, both motion settings, clipboard granted and
 refused) and a line-by-line code review of the diff, with the PDF checked by the reviewer's own parser
-and veraPDF. Both confirmed every fix from round 2: the section marker, the nudge, the forms, the
+and veraPDF. Between them they confirmed every fix from round 2 (the PDF structure was checked only by the
+code-and-PDF method): the section marker, the nudge, the forms, the
 carousel, the tutor, the orientation buttons and quiz, the 320 px nav and the PDF structure. Neither verifier disputed any
 confirmation. Of 10 problems reported, 9 were confirmed and 1 refuted, and they describe 7 distinct items:
 
@@ -276,16 +299,83 @@ confirmation. Of 10 problems reported, 9 were confirmed and 1 refuted, and they 
 | --- | --- | --- | --- |
 | With text spacing and fallback fonts at 768–830 px, the "Sign Up" pill ran off the right edge (1.4.12) | minor to moderate | no (baseline had it) | fixed in 9076cf1, with a test at 768, 800 and 830 px |
 | AI tutor links: every link opened a new tab, including empty (unsafe, blanked) and in-page links | advisory | yes | fixed in 9076cf1; only web links open a new tab, and unsafe ones are plain text |
-| The menu button's focus ring lost about 3 px at the right edge at 320 px with text spacing | advisory | no | fixed in 9076cf1 |
+| The menu button's focus ring lost about 3 px at the right edge at 320 px with text spacing | advisory | yes (left over from a round 2 regression) | fixed in 9076cf1 |
 | After a successful inquiry, the submenu stopped marking "Get in Touch", because the confirmation replaces the section | advisory | no | fixed in 9076cf1 |
-| PDF fix-up script: edge cases the current PDF doesn't contain (marked content in form XObjects, direct-object elements) | advisory (tooling) | yes | fixed in 9076cf1, with a synthetic-PDF test |
+| PDF fix-up script: edge cases the current PDF doesn't contain (marked content in form XObjects, direct-object elements) | advisory (tooling) | yes (in the script this branch added) | fixed in 9076cf1, with a synthetic-PDF test |
 | The "Please fix N fields" alert is re-announced each time a field becomes valid | advisory | yes | kept on purpose: the count stays true, and it changes at most once per fixed field (see Remaining issues) |
 | Tall scrolling regions on `/report` take focus with their top under the nav | advisory (2.4.11, WCAG 2.2) | no | by design (see Remaining issues) |
 | *Refuted:* after a mouse click, focus moved by assistive technology would miss the nudge | — | — | the browser's own scroll into view honours `scroll-padding-top`, so the field still lands clear of the nav |
 
-The round 4 fixes in 9076cf1 have regression tests that fail on the code before the fix. They were checked by the
-full suite but have not had a separate independent verification round.
+**Check of the round 3 fixes (build 9076cf1).** A code-and-behaviour checker, with an adversarial verifier,
+confirmed every change:
+- Tutor links were checked on 27 markdown cases.
+- The nav was checked at every width from 320 to 1400 px with and without text spacing. 9076cf1 also fixes an overlap that the
+  live code has at 768–982 px even without text spacing.
+- The submenu marker was checked on all 11 targets, in scroll sweeps and after the inquiry confirmation. Its observer
+  fires only about 2 times a second while the tutor is replying and not at all when idle.
+- The regenerated PDF passed veraPDF and the checker's own structure walk.
 
+It confirmed 3 latent advisory items. Two were in the PDF script: loose list content placed after existing parts moved later in
+the reading order, and a direct-object list item was skipped silently. The third was in tutor links: protocol-relative links weren't treated as
+external, and titles were dropped. All three were fixed afterwards with tests that fail on the code before the fix;
+those last changes were checked by the full suite only. A separate audit of this README and the PR description
+found overstatements, which have been corrected here.
+
+
+### Coverage by success criterion
+
+All 50 WCAG 2.1 Level A and AA success criteria, with how each was checked on the fixed build and what is
+still open. "Pass" means no failure was found by the methods listed; it is not a conformance statement.
+"SR" is screen reader. Every browser check ran in Chromium only.
+
+| Criterion | How it was checked | Result on the fixed build | Still needed |
+| --- | --- | --- | --- |
+| 1.1.1 Non-text Content | axe; semantics audit; PDF figure alt | Pass (alt present; decorative images hidden) | Alt-text accuracy (manual item 5) |
+| 1.2.1–1.2.5 Audio and video | Inventory and code search: no audio or video on the site | Not applicable as far as found | Confirm lessons don't link to the organisation's own media (item 10) |
+| 1.3.1 Info and Relationships | axe; outline tests on every route; semantics audits; PDF tag checks | Pass, apart from the PDF tag-text word joins (Remaining issues) | SR test; PDF in Acrobat |
+| 1.3.2 Meaningful Sequence | Semantics audit; DOM order; PDF structure order test | Pass | PDF reading order in Acrobat |
+| 1.3.3 Sensory Characteristics | Not checked systematically | Unknown | Content review (item 10) |
+| 1.3.4 Orientation | Code search: no orientation lock | Pass by code review | Landscape phone test (item 3) |
+| 1.3.5 Identify Input Purpose | Scripted autocomplete tests | Pass | — |
+| 1.4.1 Use of Color | Audits; tests for link underline, quiz grading, submenu marker | Pass | Forced colours on real hardware |
+| 1.4.2 Audio Control | Code search: no audio | Not applicable | — |
+| 1.4.3 Contrast (Minimum) | axe; computed-colour measurements | Pass | Recheck near-threshold values with real fonts (item 16) |
+| 1.4.4 Resize Text | Inferred from reflow tests | Not directly tested | 200% browser zoom (item 3) |
+| 1.4.5 Images of Text | Not checked systematically | Unknown (one product screenshot) | Content review (item 10) |
+| 1.4.10 Reflow | 320 px test on every route; 320x256 proxy | Pass | Real 400% zoom (item 3) |
+| 1.4.11 Non-text Contrast | Measurements of borders, dots, chart segments, focus rings | Pass | — |
+| 1.4.12 Text Spacing | Override tests at 320 px on every route; nav at 768–830 px | Pass | — |
+| 1.4.13 Content on Hover or Focus | Submenu Escape test; finalist cards | Pass | — |
+| 2.1.1 Keyboard | Keyboard walks in three verification rounds; scrollable regions focusable | Pass | Firefox and Safari (item 2) |
+| 2.1.2 No Keyboard Trap | Keyboard walks; mobile menu tests | Pass | Firefox and Safari |
+| 2.1.4 Character Key Shortcuts | Code search: only Escape and arrow keys while focus is in the carousel | Pass by code review | — |
+| 2.2.1 Timing Adjustable | Carousel is pausable and holds on focus | Partly checked | reCAPTCHA token expiry (item 14) |
+| 2.2.2 Pause, Stop, Hide | Animation tests (stop within 5 s; reduced motion); carousel pause | Pass | — |
+| 2.3.1 Three Flashes or Below Threshold | Inspection only | Nothing seen to flash | Flash analysis (item 11) |
+| 2.4.1 Bypass Blocks | Skip-link test; landmarks on `/orientation/` | Pass | SR check of `/orientation/` |
+| 2.4.2 Page Titled | Title tests on every route | Pass | — |
+| 2.4.3 Focus Order | Route-change and in-page focus tests; keyboard walks | Pass | SR and other browsers |
+| 2.4.4 Link Purpose (In Context) | Semantics audit; link-name fixes | Pass | SR test |
+| 2.4.5 Multiple Ways | Link crawl | Open: `/lessons`, its 21 lessons and `/orientation/` aren't linked from the main pages | Product decision (Remaining issues) |
+| 2.4.6 Headings and Labels | Outline tests; label tests | Structure passes | Whether the wording is descriptive (item 10) |
+| 2.4.7 Focus Visible | Focus-ring tests, including emulated forced colours and focus under the fixed nav | Pass | Real Windows High Contrast |
+| 2.5.1 Pointer Gestures | Code search: no gesture handlers | Not applicable | — |
+| 2.5.2 Pointer Cancellation | Code search: nothing acts on pointer down | Pass by code review | — |
+| 2.5.3 Label in Name | axe; scripted checks, including the copy buttons | Pass | Speech input (item 9) |
+| 2.5.4 Motion Actuation | Code search: no motion sensors | Not applicable | — |
+| 3.1.1 Language of Page | Tests; PDF `/Lang` | Pass | — |
+| 3.1.2 Language of Parts | Not checked | Unknown | Content review (item 10) |
+| 3.2.1 On Focus | Code review; keyboard walks | Pass | SR arrow-through (item 12) |
+| 3.2.2 On Input | Code review of selects and radios | Pass by code review | SR arrow-through (item 12) |
+| 3.2.3 Consistent Navigation | The app shares one layout | Pass within the app | Compare `/orientation/` (item 15) |
+| 3.2.4 Consistent Identification | Same as 3.2.3 | Pass within the app | Compare `/orientation/` (item 15) |
+| 3.3.1 Error Identification | Form tests (summary, inline errors, re-checking on edit) | Pass | SR test |
+| 3.3.2 Labels or Instructions | Visible labels and required markers, tested | Pass | — |
+| 3.3.3 Error Suggestion | Messages give the expected format (email, phone, link) | Pass | — |
+| 3.3.4 Error Prevention (Legal, Financial, Data) | Judgement: no legal or financial transactions | Not applicable as far as found | — |
+| 4.1.1 Parsing | No duplicate ids on any route (WCAG 2.2 removed this criterion; the 2.1 errata treat it as always met) | Pass | — |
+| 4.1.2 Name, Role, Value | axe; accessibility-tree inspection; `aria-current` and `aria-controls` checks | Pass | SR test |
+| 4.1.3 Status Messages | Tests of form alerts, waitlist states, the tutor log and the carousel status | Mostly pass; see Remaining issues (waitlist messages, form "Thanks" after a failed delivery) | SR test |
 
 ## Changes made
 
@@ -295,11 +385,11 @@ Each change is listed against the December 18 review item (R1–R9) or as **new*
 | --- | --- | --- |
 | R1 forms (3.3.1, 3.3.2, 4.1.3) | One shared inquiry form for Partners and Universities: visible "(required)" markers, `required` on inputs, custom validation (`noValidate`) with an error summary (`role="alert"`), focus on the first invalid field, errors linked with `aria-describedby`, inline reCAPTCHA errors instead of `alert()`, and focus on the "Thanks" heading after success. Waitlist: focus moves to the success message. Submit buttons use `aria-disabled` while busy, so focus is not lost; a guard stops double submits. | `components/forms/InquiryForm.tsx`, `partners/PartnerForm.tsx`, `universities/UniversityForm.tsx`, `WaitlistForm.tsx` |
 | R2 motion (2.2.2) | `MotionConfig reducedMotion="user"` app-wide. The hero CTA glow, gradient and shimmer play once (4.5 s) and are skipped under reduced motion. The banner shimmer and pulse run once. Submit-button glows are static. Smooth scrolling only applies when motion is allowed. | `App.tsx`, `HeroCta.tsx`, `Hero.tsx`, `PartnerHero.tsx`, `UniversityHero.tsx`, `AnnouncementBanner.tsx`, `index.css`, `lib/motion.ts` |
-| R3 route changes (2.4.3, 4.1.3) | On each route change: scroll to the top (or to the `#hash` target) and move focus to the page `h1`, or to `main` if there is none. Same-page links and hero buttons scroll to the section and focus it. The skip link focuses `main`. | `Layout.tsx`, `lib/motion.ts` |
+| R3 route changes (2.4.3, 4.1.3) | On each route change: scroll to the top (or to the `#hash` target; on back/forward the browser restores the previous position) and move focus to the page `h1`, or to `main` if there is none. Same-page links and hero buttons scroll to the section and focus it. The skip link focuses `main`. | `Layout.tsx`, `lib/motion.ts` |
 | R4 contrast (1.4.3, 1.4.11) | Step numbers raised from white/30 to white/60 (7.3:1; the numbers are also hidden from screen readers and repeated as "Step N:" text). Lesson card text zinc-500 → zinc-400 (6.75:1). Back link to zinc-300 (14.2:1). Graduation role line to gray-400 (7.5:1). Input borders to zinc-500 (3.7–4.4:1). "Submit to Record" button green-600 → green-700. | `PartnershipProcess.tsx` (both), `UniversityRequirements.tsx`, `Lessons.tsx`, `LessonDetail.tsx`, `Graduation.tsx`, forms |
 | R5 titles (2.4.2) | `/lessons` is titled "Curriculum Lessons". Each lesson is titled with its own name. The 404 page and "Lesson not found" have their own titles. | `Lessons.tsx`, `LessonDetail.tsx`, `NotFound.tsx` |
 | R6 names and headings (1.3.1, 2.4.4, 2.5.3) | Graduation cards: each link is named by its visible name, school and role; the screenshot is decorative (`alt=""`); the initials and hint are hidden from screen readers; the list is a `ul`; card headings are `h2`. `/lessons`: heading order fixed with hidden section `h2`s and lists. Finalist panel, About and orientation stepper: accessible names now contain the visible label (2.5.3). | `Graduation.tsx`, `Lessons.tsx`, `FinalistsPanel.tsx`, `About.tsx`, `public/orientation/index.html` |
-| R7 PDF (1.3.1, 2.4.2, 3.1.1) | The syllabus PDF is regenerated from the HTML syllabus as a tagged PDF: correct title, `/Lang en`, title shown in the window, one H1 and six H2s, lists, and figure alt text. It is then post-processed so decorative content is marked as artifacts and custom tags are mapped to standard types, with XMP metadata added. It passes veraPDF PDF/UA-1, and its pages render identically to before. | `scripts/build-syllabus-pdf.mjs`, `scripts/pdf-ua-fixups.mjs`, `public/ai-leaders-cohort-2-syllabus.pdf` |
+| R7 PDF (1.3.1, 2.4.2, 3.1.1) | The syllabus PDF is regenerated from the HTML syllabus as a tagged PDF: correct title, `/Lang en`, title shown in the window, one H1 and six H2s, lists, and figure alt text. It is then post-processed so decorative content is marked as artifacts and custom tags are mapped to standard types, with XMP metadata added. It passes veraPDF PDF/UA-1. Its pages have the same content and colours as the original, with some lines wrapping differently. | `scripts/build-syllabus-pdf.mjs`, `scripts/pdf-ua-fixups.mjs`, `public/ai-leaders-cohort-2-syllabus.pdf` |
 | R8 autocomplete (1.3.5) | Waitlist: `url` for links; `organization`, `organization-title` and `tel` where they fit; `name` and `email`. Partner/University forms: `organization`, `name`, `email`. | `WaitlistForm.tsx`, `InquiryForm.tsx` |
 | R9 lesson tools (2.4.7, 3.3.1, 1.4.3) | No more `prompt()` or `alert()`: a labelled "Your work" field, a labelled email field to record completion, and inline errors. Success moves focus to the "Lesson Completed!" heading. Visible focus rings. The chat is a named `role="log"` that keyboard users can scroll, with "You:" and "Tutor:" labels; focus stays in the input after sending. An unknown lesson shows "Lesson not found". | `LessonAssessment.tsx`, `LessonChat.tsx`, `LessonDetail.tsx`, `lib/lessons.ts` |
 | New: lesson page jump (2.4.3) | The chat no longer scrolls the window on load or when a message is sent; only the log scrolls. | `LessonChat.tsx` |
@@ -320,22 +410,23 @@ Each change is listed against the December 18 review item (R1–R9) or as **new*
 | New: report course map (1.4.12) | With text-spacing overrides, the lesson, objective and artifact counts no longer spill into the next card. | `Report.css` |
 | New: submenu focus (2.4.7) | Desktop submenu links show a 2 px focus ring; before, focus showed only as a 1.21:1 background tint. | `Layout.tsx` |
 | New, advisory: targets (2.5.8) | Submenu toggles and the Slack and GitHub icons are at least 24 px. The Slack icon no longer fades to dark purple on hover. | `Layout.tsx` |
-| New: regressions caught in verification (2.4.7, 2.4.3) | The hero call-to-action buttons lost their focus ring (the press animation's inline shadow overrode it); they now use an outline. Same-page section links in the mobile menu focused the section without scrolling; they now scroll after the menu closes. | `HeroCta.tsx`, `Layout.tsx` |
+| New: problems caught in verification (2.4.7, 2.4.3) | The hero call-to-action buttons lost their focus ring, a regression from this branch (the press animation's inline shadow overrode it); they now use an outline. Same-page section links in the mobile menu focused the section without scrolling (pre-existing); they now scroll after the menu closes. | `HeroCta.tsx`, `Layout.tsx` |
 | New: syllabus structure (1.3.1) | The syllabus modules are headings with lesson lists, in the HTML and the PDF. PDF list items wrap their content in `LBody`, and the module bookmarks read "Module N: Title". | `report.html`, `Report.css`, `scripts/pdf-ua-fixups.mjs`, PDF |
 | New: report charts (1.4.11) | Chart segments and legend swatches have a light outline, so neutral parts meet 3:1; the legend shows counts. | `Report.css`, `report.html` |
-| New: orientation follow-ups (4.1.3, 3.3.2, 1.4.3) | The channel-copy fallback really selects the name it says it selected. The email copy button's label comes back after a failed copy. The name field shows "(required)" and is kept on quiz retake. The dark-mode placeholder meets 4.5:1. | `public/orientation/index.html` |
+| New: orientation follow-ups (4.1.3, 3.3.2, 1.4.3) | The channel-copy fallback really selects the name it says it selected (round 2 found the selection was then lost after 4 s; fixed in e066602). The email copy button's label comes back after a failed copy. The name field shows "(required)" and is kept on quiz retake. The dark-mode placeholder meets 4.5:1. | `public/orientation/index.html` |
 | New: smaller follow-ups (4.1.2, 4.1.3, 2.4.7, 2.5.8 advisory) | `aria-controls` is set only while the mobile menu exists. After passing an assessment, screen-reader users hear what to do next. The tutor status pulses only while loading. The collapsed syllabus can scroll its last line clear of the fade. Desktop nav targets no longer overlap at tablet widths. | `Layout.tsx`, `LessonAssessment.tsx`, `LessonChat.tsx`, `Report.css` |
-| New: code-review follow-ups (3.3.1, robustness) | The "Please fix…" summary goes away once every marked field is fixed. A malformed URL fragment no longer crashes the page. The scroll-clear-of-the-nav nudge runs for keyboard focus only, so it cannot move a target out from under a mouse click. The PDF post-processor's tokenizer no longer hangs on unusual content streams. | `InquiryForm.tsx`, `WaitlistForm.tsx`, `Layout.tsx`, `scripts/pdf-ua-fixups.mjs` |
-| New: completeness follow-ups (1.4.1, 4.1.3) | Submenus mark the section in view with `aria-current="location"` plus weight and a bar, not just colour. Report carousel slides that the person changes are announced through a status region; autoplay is not announced. AI tutor replies render as markdown. | `Layout.tsx`, `Report.tsx`, `report.html`, `LessonChat.tsx` |
+| New: code-review follow-ups (3.3.1, robustness) | The "Please fix…" summary goes away once every marked field is fixed (round 2 found it also went on any edit; fixed in e066602). A malformed URL fragment no longer crashes the page. The scroll-clear-of-the-nav nudge runs for keyboard focus only, so it cannot move a target out from under a mouse click. The PDF post-processor's tokenizer no longer hangs on unusual content streams. | `InquiryForm.tsx`, `WaitlistForm.tsx`, `Layout.tsx`, `scripts/pdf-ua-fixups.mjs` |
+| New: completeness follow-ups (1.4.1, 4.1.3) | Submenus mark the section in view with `aria-current="location"` plus weight and a bar, not just colour (round 2 found it went stale after in-app navigation; fixed in e066602 and 9076cf1). Report carousel slides that the person changes are announced through a status region; autoplay is not announced. AI tutor replies render as markdown. | `Layout.tsx`, `Report.tsx`, `report.html`, `LessonChat.tsx` |
 | New: final-verification follow-ups (1.3.1, 4.1.2, 3.3.1, 4.1.3, 2.5.3, 1.4.12) | The submenu's section marker is rebuilt on every route change and tied to the page it measured, so it never carries over to another page. The nav nudge tracks whether the last input was a pointer. Marked fields are re-checked as they are edited, and the summary's count follows them. Carousel announcements keep paragraph spaces, and the status is cleared when autoplay moves on. Tutor reply headings render as bold text, inline code has no read-aloud backticks, and links say they open a new tab. Orientation copy buttons keep their visible label in their name and can't stick; the selection fallback lasts until you move on; the quiz fits at 320 px; the intro says the quiz is stop 6. The menu button stays on screen with text spacing at 320 px. | `Layout.tsx`, `InquiryForm.tsx`, `WaitlistForm.tsx`, `Report.tsx`, `LessonChat.tsx`, `public/orientation/index.html` |
 | New: PDF structure follow-ups (1.3.1, 4.1.2) | The parent tree follows content moved into `LBody`, the module headings carry `/ActualText` ("Module 0: Foundations"), and the "≤12" stat maps to a real "≤". | `scripts/pdf-ua-fixups.mjs`, `scripts/build-syllabus-pdf.mjs`, PDF |
-| New: round 3 follow-ups (1.4.12, 2.4.7, 1.3.1) | Tighter nav spacing below the large breakpoint, so every control stays on screen with text spacing at 768–830 px and at 320 px. Tutor links: only web links open a new tab. The submenu follows sections that are replaced (the inquiry confirmation). The PDF fix-up handles marked content in form XObjects and direct-object elements. | `Layout.tsx`, `lib/tutorMarkdown.tsx`, `LessonChat.tsx`, `scripts/pdf-ua-fixups.mjs` |
+| New: round 3 follow-ups (1.4.12, 2.4.7, 1.3.1) | Tighter nav spacing below the large breakpoint, so every control stays on screen with text spacing at 768–830 px and at 320 px. Tutor links: only web links open a new tab. The submenu follows sections that are replaced (the inquiry confirmation). The PDF fix-up handles marked content in form XObjects and direct-object elements, keeps loose list content in reading order, and stops with an error on list items it can't fix. Protocol-relative tutor links are treated as external, and link titles are kept. Axe now also runs at 375x667 and with the mobile menu open. | `Layout.tsx`, `lib/tutorMarkdown.tsx`, `LessonChat.tsx`, `scripts/pdf-ua-fixups.mjs` |
 | Tooling | Playwright and axe regression suite (`tests/a11y`, type-checked with `tsconfig.tests.json`), CI workflow with a veraPDF job, `build:a11y` and `build:syllabus-pdf` scripts, lint fixes in touched files. | `playwright.config.ts`, `.github/workflows/accessibility.yml`, `package.json` |
 
 ## Remaining issues
 
-These are known and not fixed in this branch. None of them came up as a confirmed WCAG 2.1 AA failure in the post-fix
-verification; each needs a decision, a content change or a check we couldn't do here.
+These are known and not fixed in this branch. One, the PDF tag text with no spaces at line wraps, was confirmed
+in verification as a minor 1.3.1 problem whose effect on real screen readers has not been observed. None of
+the others came up as a confirmed WCAG 2.1 AA failure in the post-fix verification; each needs a decision, a content change or a check we couldn't do here.
 
 | Issue | Why it is open | Suggested next step |
 | --- | --- | --- |
@@ -349,7 +440,7 @@ verification; each needs a decision, a content change or a check we couldn't do 
 | Fixed nav takes about a third of the screen at 400% zoom | Not a 1.4.10 failure (no content lost) but tiring at high zoom. | Low-vision user test; consider a nav that hides when you scroll. |
 | AI tutor chat height | Now capped to the window height (`min(600px, 100vh - 8rem)`), so the input stays reachable on short windows. With text-only enlargement to 200% the message area still gets small. Page zoom reflows correctly. | Low-vision user test. |
 | Syllabus PDF: list items have no `Lbl`, and its URLs are plain text, not link annotations | veraPDF passes; PDF/UA allows lists without labels, and the printed URLs are readable. A reader can't follow them as links. | Specialist PDF review; add link annotations if people need to follow them from the PDF. |
-| Back/forward navigation keeps focus where the browser leaves it | By design: on back/forward we let the browser restore the scroll position and move focus to the `h1`, which can be out of view. | Screen-reader and keyboard test; decide whether to keep the scroll position or the heading in view. |
+| Back/forward navigation lets the browser restore the scroll position but moves focus to the `h1`, which can be out of view | By design: on back/forward we let the browser restore the scroll position and move focus to the `h1`, which can be out of view. | Screen-reader and keyboard test; decide whether to keep the scroll position or the heading in view. |
 | Orientation "eyebrow" labels above headings (for example "Stop 2") are separate text, not part of the heading | Not a failure; screen readers hear them just before the heading. | Content decision; screen-reader test. |
 | Orientation copy buttons briefly change their visible label to "Copied" | The accessible name now changes with it ("Copied channel name …"), so 2.5.3 holds, but a speech-input user who says "click Copy" during those 2 seconds may not match. | Speech-input test. |
 | Orientation completion relies on a screenshot of the pass "ticket" uploaded to plato | People who are blind or have low vision, or who use switch access, may not be able to take or check a screenshot, and there is no text alternative to copy. This is a process question rather than a single success criterion. | Offer a copyable completion code or a direct submit; test the upload step in plato. |
@@ -359,7 +450,11 @@ verification; each needs a decision, a content change or a check we couldn't do 
 | Submenu "current section" bar in forced colours | The bar is a box-shadow, which forced-colours mode removes; the bold weight and `aria-current` remain. | Check in Windows High Contrast; accept the weight cue or add a border. |
 | The nav nudge leaves very tall focusable areas partly under the nav (the syllabus and goals scroll regions on `/report`, tall controls at 320x256) | Deliberate: an area taller than the space below the nav can't be fully shown, so it is left where the browser puts it, partly visible. Meets 2.4.7 (and 2.4.11 in WCAG 2.2, which needs it not entirely hidden). | None needed unless testing shows a problem. |
 | The "Please fix N fields" alert is re-announced each time a field becomes valid | The count is kept true (round 2 found a stale count), so the `role="alert"` text changes at most once per fixed field. Screen-reader users hear "Please fix the 2 fields…" as they fix each one. 4.1.3 is met; whether this helps or interrupts is a user-testing question. | Screen-reader test; if it is too chatty, move the live count to a polite region and keep the alert for the submit message. |
-| 2 lint errors | They predate this branch and sit in code this branch doesn't change for accessibility (`Layout.tsx` setState in an effect, `services/ai.ts` `any`). | Separate clean-up. |
+| 2 lint errors | They predate this branch and are on lines it does not touch (`Layout.tsx` setState in an effect, `services/ai.ts` `any`). | Separate clean-up. |
+| The Partner and University forms show "Thanks" even when the inquiry was not delivered | Pre-existing. The Slack and email services report failure by returning `false` instead of throwing, so the form's "wasn't sent" error never appears for delivery failures. The deploy workflow sets no email key, so in production the email channel always reports failure, and only Slack and Google Sheets carry inquiries. We did not change this: turning failed deliveries into errors without knowing the production configuration could show errors for inquiries that Google Sheets did record. It bears on whether the success message is true (4.1.3, 3.3). | Maintainers: confirm which channels production uses, then show the error when none of them accepted the inquiry. |
+| CI checks the committed syllabus PDF but does not rebuild it from `report.html` | Rebuilding needs the web fonts and a browser; the two can drift apart if someone edits the HTML syllabus. | Run `npm run build && npm run build:syllabus-pdf` after any edit to the syllabus HTML, and commit the result. |
+| AI tutor links with `tel:` or `ftp:` addresses show as plain text | react-markdown removes addresses outside its safe list (http, https, mailto, irc, xmpp); the text stays readable. | None needed unless the tutor is expected to give such links. |
+| Verification evidence is not kept in the repository | The scripts and raw outputs behind the verification rounds were in a temporary session workspace and are not preserved. This README's summaries and the regression suite are the durable record. | Re-run the suite (`npm run test:a11y`), and keep the outputs of the manual and specialist reviews with this document. |
 
 ## What still needs manual or specialist review
 
@@ -368,7 +463,9 @@ Automated checks and scripted browser checks cannot settle these. Plan for each 
 1. **Screen readers.** NVDA + Firefox/Chrome and JAWS + Chrome on Windows, VoiceOver + Safari on macOS and iOS,
    TalkBack + Chrome on Android. Priorities: route-change announcements, form error and success
    announcements, the waitlist states, the lesson chat log and assessment, the report carousel, the
-   orientation stepper and quiz, and the syllabus PDF in Acrobat.
+   orientation stepper and quiz, and the syllabus PDF in Acrobat. Also check browse-mode and
+   virtual-cursor focus after a mouse click (the nav nudge relies on the browser's scroll padding
+   there), and whether the form summary re-announcing its count is helpful or noisy.
 2. **Full manual keyboard pass in Firefox and Safari.** Our keyboard walks ran in Chromium only. Safari's
    default of skipping links on Tab, and Firefox's focus behaviour after content is removed, can differ.
 3. **Real zoom and reflow.** Browser zoom at 200% (1.4.4) and 400% on a 1280 px window, OS text-size settings,
@@ -403,11 +500,16 @@ Automated checks and scripted browser checks cannot settle these. Plan for each 
     - The real plato user-fields configuration, which may send field types the stub doesn't.
     - The assessment's failure messages.
     - The confirmation emails the forms send.
-14. **Consistency between the app and the static orientation page (3.2.3, 3.2.4).** `/orientation/` has its own
+14. **Timing (2.2.1).** Whether a reCAPTCHA token can expire while someone fills in an inquiry form,
+    and what happens to their input if it does. Also whether any timed message (for example "Copied" for
+    about 2 seconds) carries information that isn't available elsewhere.
+15. **Consistency between the app and the static orientation page (3.2.3, 3.2.4).** `/orientation/` has its own
     header and navigation; compare the order and naming of shared controls with the app's nav and footer.
-15. **Measurement caveats.** Contrast, reflow and text-spacing results were measured with the web fonts
-    stubbed (fallback fonts). Values close to a threshold should be rechecked with Figtree, Bricolage and
-    JetBrains Mono loaded.
+16. **Measurement caveats.** The verification rounds measured contrast, reflow and text spacing with the
+    web fonts blocked (fallback fonts); the regression suite loads them, except for the nav text-spacing
+    tests, which block them on purpose as the wider case. Values close to a threshold should be rechecked
+    with the real fonts: Inter on the main site and the report, and Figtree, Bricolage Grotesque and
+    JetBrains Mono on `/orientation/`.
 
 
 ## How to rerun the checks

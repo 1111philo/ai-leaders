@@ -27,6 +27,10 @@ test('tutor reply headings never become page headings', () => {
 });
 
 test('tutor reply web links open in a new tab and say so', () => {
+    const external = render('[here](//example.com/x "Example")');
+    expect(external).toContain('target="_blank"');
+    expect(external).toContain('title="Example"');
+    expect(external).toContain('(opens in a new tab)');
     const html = render('[the guide](https://example.com/guide)');
     expect(html).toContain('href="https://example.com/guide"');
     expect(html).toContain('target="_blank"');

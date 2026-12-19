@@ -231,40 +231,51 @@ export function wrapListItemBodies(doc) {
         if (!isStructElem(node)) return;
         const kids = node.get(K);
         const list = kids instanceof PDFArray ? kids.asArray() : kids ? [kids] : [];
-        // A new LBody points back at its LI with /P, which needs a reference.
-        if (ref && node.get(S) === PDFName.of('LI')) {
-            const isPart = (k) => {
+        const isPart = (k) => {
+            const d = k instanceof PDFRef ? ctx.lookup(k) : k;
+            return isStructElem(d) && [PDFName.of('Lbl'), PDFName.of('LBody')].includes(d.get(S));
+        };
+        if (node.get(S) === PDFName.of('LI') && list.some((k) => !isPart(k))) {
+            // A new LBody points back at its LI with /P, which needs a reference.
+            if (!ref) throw new Error('A list item that is a direct object has content outside Lbl/LBody; it cannot be wrapped.');
+            const pg = node.get(Pg);
+            // Re-parent what moves into `bodyRef`: child elements via /P,
+            // marked content and annotations via the structure parent tree.
+            const reparent = (k, bodyRef) => {
+                if (k instanceof PDFNumber) { setParent(structParents(pg), k.asNumber(), bodyRef); return; }
                 const d = k instanceof PDFRef ? ctx.lookup(k) : k;
-                return isStructElem(d) && [PDFName.of('Lbl'), PDFName.of('LBody')].includes(d.get(S));
-            };
-            const others = list.filter((k) => !isPart(k));
-            if (others.length) {
-                const body = ctx.obj({ Type: 'StructElem', S: 'LBody', P: ref });
-                body.set(K, ctx.obj(others));
-                const pg = node.get(Pg);
-                if (pg) body.set(PDFName.of('Pg'), pg);
-                const bodyRef = ctx.register(body);
-                // Re-parent what moved: child elements via /P, marked content
-                // and annotations via the structure parent tree.
-                for (const k of others) {
-                    if (k instanceof PDFNumber) { setParent(structParents(pg), k.asNumber(), bodyRef); continue; }
-                    const d = k instanceof PDFRef ? ctx.lookup(k) : k;
-                    if (!(d instanceof PDFDict)) continue;
-                    if (d.get(S)) { d.set(P, bodyRef); continue; }
-                    const type = d.get(PDFName.of('Type'));
-                    if (type === PDFName.of('MCR')) {
-                        const holder = d.get(PDFName.of('Stm')) ?? d.get(Pg) ?? pg;
-                        setParent(structParents(holder), d.lookup(PDFName.of('MCID'), PDFNumber).asNumber(), bodyRef);
-                    } else if (type === PDFName.of('OBJR')) {
-                        const obj = d.lookup(PDFName.of('Obj'));
-                        const sp = obj instanceof PDFDict ? obj.lookup(PDFName.of('StructParent')) : null;
-                        if (sp instanceof PDFNumber) setParent(sp.asNumber(), undefined, bodyRef);
-                    }
+                if (!(d instanceof PDFDict)) return;
+                if (d.get(S)) { d.set(P, bodyRef); return; }
+                const type = d.get(PDFName.of('Type'));
+                if (type === PDFName.of('MCR')) {
+                    const holder = d.get(PDFName.of('Stm')) ?? d.get(Pg) ?? pg;
+                    setParent(structParents(holder), d.lookup(PDFName.of('MCID'), PDFNumber).asNumber(), bodyRef);
+                } else if (type === PDFName.of('OBJR')) {
+                    const obj = d.lookup(PDFName.of('Obj'));
+                    const sp = obj instanceof PDFDict ? obj.lookup(PDFName.of('StructParent')) : null;
+                    if (sp instanceof PDFNumber) setParent(sp.asNumber(), undefined, bodyRef);
                 }
-                const kept = list.filter(isPart);
-                node.set(K, ctx.obj([...kept, bodyRef]));
-                wrapped++;
+            };
+            // Each run of loose content becomes an LBody in the same place, so
+            // the reading order (WCAG 1.3.2) is unchanged.
+            const result = [];
+            let run = [];
+            const flush = () => {
+                if (!run.length) return;
+                const body = ctx.obj({ Type: 'StructElem', S: 'LBody', P: ref });
+                body.set(K, ctx.obj(run));
+                if (pg) body.set(Pg, pg);
+                const bodyRef = ctx.register(body);
+                run.forEach((k) => reparent(k, bodyRef));
+                result.push(bodyRef);
+                run = [];
+            };
+            for (const k of list) {
+                if (isPart(k)) { flush(); result.push(k); } else run.push(k);
             }
+            flush();
+            node.set(K, ctx.obj(result));
+            wrapped++;
         }
         for (const k of list) visit(k, seen);
     };
