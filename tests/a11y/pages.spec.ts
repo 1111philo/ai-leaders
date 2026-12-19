@@ -42,6 +42,48 @@ for (const route of ROUTES) {
             });
             expect(overflow).toBeLessThanOrEqual(0);
         });
+
+        test('keeps text readable with WCAG text-spacing overrides at 320 CSS pixels', async ({ page }) => {
+            await page.setViewportSize({ width: 320, height: 640 });
+            await page.goto(route.path);
+            await settle(page);
+            // WCAG 1.4.12: line height 1.5, paragraph spacing 2em, letter
+            // spacing 0.12em, word spacing 0.16em.
+            await page.addStyleTag({ content: '* { line-height: 1.5 !important; letter-spacing: 0.12em !important; word-spacing: 0.16em !important; } p { margin-bottom: 2em !important; }' });
+            await page.waitForTimeout(200);
+            const problems = await page.evaluate(() => {
+                const doc = document.scrollingElement!;
+                const found: string[] = [];
+                if (doc.scrollWidth > doc.clientWidth) found.push(`page scrolls sideways by ${doc.scrollWidth - doc.clientWidth}px`);
+                // Visible text that ends up outside the viewport or outside an
+                // ancestor that hides overflow (clipped). Measured on the text
+                // itself, so decorative layers and .sr-only text don't count.
+                const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+                const range = document.createRange();
+                for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+                    const el = node.parentElement;
+                    if (!el || !node.textContent?.trim() || el.closest('[aria-hidden="true"], .sr-only, script, style')) continue;
+                    range.selectNodeContents(node);
+                    const r = range.getBoundingClientRect();
+                    if (r.width === 0) continue;
+                    let box = { left: 0, right: doc.clientWidth };
+                    let exempt = false;
+                    for (let a: HTMLElement | null = el; a && a !== document.body; a = a.parentElement) {
+                        const cs = getComputedStyle(a);
+                        const ar = a.getBoundingClientRect();
+                        // Visually hidden on purpose (clip / 1px technique).
+                        if (cs.clip !== 'auto' || cs.clipPath !== 'none' || ar.width <= 1) { exempt = true; break; }
+                        // Inside a scroll container (e.g. a data table): reachable by
+                        // scrolling, and two-dimensional tables are exempt from 1.4.10.
+                        if (cs.overflowX === 'auto' || cs.overflowX === 'scroll') { exempt = true; break; }
+                        if (cs.overflowX !== 'visible') box = { left: Math.max(box.left, ar.left), right: Math.min(box.right, ar.right) };
+                    }
+                    if (!exempt && (r.right > box.right + 1 || r.left < box.left - 1)) found.push(`"${node.textContent.trim().slice(0, 40)}" (${el.tagName.toLowerCase()}) is cut off`);
+                }
+                return found;
+            });
+            expect(problems).toEqual([]);
+        });
     });
 }
 

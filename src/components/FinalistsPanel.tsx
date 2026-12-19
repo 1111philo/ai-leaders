@@ -56,8 +56,8 @@ const FinalistsPanel: React.FC<FinalistsPanelProps> = ({
                                     className="w-full aspect-[16/9] object-cover object-top border-b border-white/20"
                                 />
                                 <div className="px-3 py-2.5 min-w-0">
-                                    <span className="block font-bold text-sm leading-tight truncate">{grad.name}</span>
-                                    <span className="block text-xs text-gray-400 truncate group-hover:hidden">{grad.detail}</span>
+                                    <span className="block font-bold text-sm leading-tight break-words">{grad.name}</span>
+                                    <span className="block text-xs text-gray-400 break-words group-hover:hidden">{grad.detail}</span>
                                     {!faded && (
                                         <>
                                             <span aria-hidden="true" className="hidden text-xs text-indigo-300 group-hover:block">

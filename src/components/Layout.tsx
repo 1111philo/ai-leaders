@@ -228,7 +228,7 @@ const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
                                     aria-expanded={openMenu === item.path}
                                     aria-label={`${item.name} sections`}
                                     onClick={() => setOpenMenu(openMenu === item.path ? null : item.path)}
-                                    className="p-1 -m-1 text-zinc-300 hover:text-white transition-colors rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-white"
+                                    className="p-1.5 -m-1.5 text-zinc-300 hover:text-white transition-colors rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-white"
                                 >
                                     <svg
                                         className={`w-3 h-3 transition-transform duration-200 ${openMenu === item.path ? 'rotate-180' : ''}`}

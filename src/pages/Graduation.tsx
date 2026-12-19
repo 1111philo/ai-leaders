@@ -74,7 +74,7 @@ const Graduation: React.FC = () => {
                         <div className="inline-block mb-4 px-4 py-1.5 rounded-full border border-white/30 bg-white/10 backdrop-blur-sm">
                             <span className="text-sm font-medium tracking-wide text-gray-300">Cohort 1 · Class of 2026</span>
                         </div>
-                        <h1 id="graduation-heading" className="text-4xl md:text-6xl lg:text-7xl font-bold tracking-tight mb-6">
+                        <h1 id="graduation-heading" className="text-4xl md:text-6xl lg:text-7xl font-bold tracking-tight [overflow-wrap:anywhere] mb-6">
                             Finalist <span className="bg-gradient-to-r from-indigo-400 to-purple-400 bg-clip-text text-transparent">Portfolios</span>
                         </h1>
                         <p className="text-gray-300 text-lg leading-relaxed">
@@ -82,7 +82,7 @@ const Graduation: React.FC = () => {
                         </p>
                     </div>
 
-                    <div className="flex justify-center gap-10 md:gap-16 mt-12">
+                    <div className="flex flex-wrap justify-center gap-x-10 gap-y-6 md:gap-x-16 mt-12">
                         {stats.map((stat) => (
                             <div key={stat.label} className="text-center">
                                 <div className="text-4xl md:text-5xl font-bold bg-gradient-to-r from-indigo-400 to-purple-400 bg-clip-text text-transparent">{stat.value}</div>

@@ -14,11 +14,11 @@ const Hero: React.FC = () => {
                     <span className="text-sm font-medium tracking-wide text-gray-300">Cohort 2 - Launched 11/11/26</span>
                 </div>
 
-                <h1 className="text-5xl md:text-7xl lg:text-8xl font-bold tracking-tighter mb-2 bg-gradient-to-b from-white to-gray-500 bg-clip-text text-transparent pb-2">
+                <h1 className="text-5xl md:text-7xl lg:text-8xl font-bold tracking-tighter [overflow-wrap:anywhere] mb-2 bg-gradient-to-b from-white to-gray-500 bg-clip-text text-transparent pb-2">
                     Harness AI Powers.
                 </h1>
 
-                <h2 className="text-4xl md:text-6xl lg:text-7xl font-bold tracking-tighter mb-8 bg-gradient-to-r from-blue-400 via-purple-400 to-cyan-400 bg-clip-text text-transparent pb-2">
+                <h2 className="text-4xl md:text-6xl lg:text-7xl font-bold tracking-tighter [overflow-wrap:anywhere] mb-8 bg-gradient-to-r from-blue-400 via-purple-400 to-cyan-400 bg-clip-text text-transparent pb-2">
                     Connect to Living-Wage Careers.
                 </h2>
 

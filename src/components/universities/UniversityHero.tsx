@@ -13,7 +13,7 @@ const UniversityHero: React.FC = () => {
                     <span className="text-sm font-medium tracking-wide text-gray-300">For Universities</span>
                 </div>
 
-                <h1 className="text-5xl md:text-7xl lg:text-8xl font-bold tracking-tighter mb-8 bg-gradient-to-b from-white to-gray-500 bg-clip-text text-transparent pb-2">
+                <h1 className="text-5xl md:text-7xl lg:text-8xl font-bold tracking-tighter [overflow-wrap:anywhere] mb-8 bg-gradient-to-b from-white to-gray-500 bg-clip-text text-transparent pb-2">
                     Pathways to <br className="hidden md:block" />
                     Employment.
                 </h1>

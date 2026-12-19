@@ -97,6 +97,7 @@
 .report .score tbody th{text-align:left;font-size:inherit;letter-spacing:normal;text-transform:none;color:var(--fg);font-weight:600;white-space:nowrap;padding:14px 12px 14px 0;border-bottom:1px solid var(--line);vertical-align:top}
 .report .score td.t{color:var(--muted)}
 .report .tbl-scroll{overflow-x:auto}
+.report .tbl-scroll:focus-visible{outline:2px solid var(--purple);outline-offset:2px}
 .report .pill{display:inline-block;font-size:12px;font-weight:600;padding:3px 10px;border-radius:999px;white-space:nowrap;border:1px solid}
 .report .p-good{color:var(--good);border-color:rgba(74,222,128,.45);background:rgba(74,222,128,.08)}
 .report .p-warn{color:var(--warn);border-color:rgba(251,191,36,.45);background:rgba(251,191,36,.08)}
@@ -246,7 +247,7 @@
 .report .syl-foot{margin-top:30px;padding-top:16px;border-top:1px solid var(--line);display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;font-size:13px;color:var(--dim)}
 .report .next-link{margin-top:18px;font-size:14px;color:var(--muted)}
 .report .ckpi{display:grid;grid-template-columns:repeat(4,1fr);border:1px solid var(--line-strong);border-radius:16px;overflow:hidden;background:linear-gradient(135deg,rgba(49,46,129,.25),rgba(255,255,255,.03) 50%,#000)}
-.report .ckpi>div{padding:18px;border-right:1px solid var(--line)}
+.report .ckpi>div{padding:18px;border-right:1px solid var(--line);min-width:0;overflow-wrap:anywhere}
 .report .ckpi>div:last-child{border-right:0}
 .report .ckpi .lab{font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--dim);font-weight:600}
 .report .ckpi b{display:block;font-size:34px;font-weight:700;letter-spacing:-.04em;line-height:1.05;margin-top:6px}
@@ -255,6 +256,9 @@
 @media (max-width:760px){.report .ckpi{grid-template-columns:1fr 1fr}
 .report .ckpi>div:nth-child(2){border-right:0}
 .report .ckpi>div:nth-child(-n+2){border-bottom:1px solid var(--line)}}
+@media (max-width:460px){.report .ckpi{grid-template-columns:1fr}
+.report .ckpi>div{border-right:0;border-bottom:1px solid var(--line)}
+.report .ckpi>div:last-child{border-bottom:0}}
 .report .cost-h{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-bottom:16px;flex-wrap:wrap}
 .report .cost-h h3{margin:0}
 .report .cost-rows{display:grid;gap:14px}
