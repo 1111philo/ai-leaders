@@ -250,3 +250,37 @@ test('the mobile menu button only references the menu while it exists', async ({
     await expect(close).toHaveAttribute('aria-controls', 'mobile-menu');
     await expect(page.locator('#mobile-menu')).toHaveCount(1);
 });
+
+test('the section in view is marked in the submenu by more than colour', async ({ page }) => {
+    await page.goto('/partners#connect');
+    await settle(page);
+    await page.waitForTimeout(600);
+    await page.getByRole('button', { name: 'For Partners sections' }).click();
+    const current = page.locator('nav a[aria-current="location"]');
+    await expect(current).toHaveCount(1);
+    await expect(current).toHaveText('Get in Touch');
+    const style = await current.evaluate((el) => ({ weight: Number(getComputedStyle(el).fontWeight), shadow: getComputedStyle(el).boxShadow }));
+    expect(style.weight).toBeGreaterThanOrEqual(600);
+    expect(style.shadow).toContain('inset');
+    // The same section id on another page is not marked as current.
+    await page.keyboard.press('Escape');
+    await page.getByRole('button', { name: 'For Universities sections' }).click();
+    await expect(page.locator('nav a[aria-current="location"]')).toHaveCount(0);
+});
+
+test('changing the testimonial slide by keyboard is announced, autoplay is not', async ({ page }) => {
+    await page.goto('/report');
+    await settle(page);
+    const status = page.locator('#tmStatus');
+    await expect(status).toHaveAttribute('role', 'status');
+    await expect(page.locator('#tmTrack')).toHaveAttribute('aria-live', 'off');
+    await expect(status).toHaveText('');
+    // While the slideshow is still playing (only held by focus), Next is announced.
+    await page.getByRole('button', { name: 'Next testimonial' }).focus();
+    await page.keyboard.press('Enter');
+    await expect(status).toContainText('Testimonial 2 of 6: Interview-ready.');
+    await page.keyboard.press('ArrowLeft');
+    await expect(status).toContainText('Testimonial 1 of 6: Job offers.');
+    await page.getByRole('button', { name: 'Show testimonial 4' }).click();
+    await expect(status).toContainText('Testimonial 4 of 6');
+});

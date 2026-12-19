@@ -1,5 +1,6 @@
 
 import React, { useState, useRef, useEffect } from 'react';
+import ReactMarkdown from 'react-markdown';
 import { chatWithLesson } from '../services/ai';
 import { scrollBehavior } from '../lib/motion';
 
@@ -73,7 +74,13 @@ const LessonChat: React.FC<LessonChatProps> = ({ lessonContext, lessonTitle, mas
                             : 'bg-zinc-800 text-zinc-300 border border-white/30'
                             }`}>
                             <span className="sr-only">{msg.role === 'user' ? 'You: ' : 'Tutor: '}</span>
-                            {msg.content}
+                            {/* Tutor replies are markdown: render it, so screen readers
+                                don't read out literal asterisks and hashes. */}
+                            {msg.role === 'user' ? msg.content : (
+                                <div className="prose prose-sm prose-invert max-w-none text-zinc-300 [&>:first-child]:mt-0 [&>:last-child]:mb-0">
+                                    <ReactMarkdown>{msg.content}</ReactMarkdown>
+                                </div>
+                            )}
                         </div>
                     </div>
                 ))}

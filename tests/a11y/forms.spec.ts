@@ -214,6 +214,9 @@ test.describe('lesson assessment', () => {
         await page.getByLabel('Ask the AI tutor a question').fill('What is BLUF?');
         await page.getByLabel('Ask the AI tutor a question').press('Enter');
         await expect(log).toContainText('mock response');
+        // Tutor replies are rendered as markdown, not read out as raw symbols.
+        await expect(log.locator('strong', { hasText: 'mock' })).toHaveCount(1);
+        await expect(log).not.toContainText('**');
         // Focus stays in the question field, ready for the next question.
         await expect(page.getByLabel('Ask the AI tutor a question')).toBeFocused();
         expect(await page.evaluate(() => window.scrollY)).toBe(0);

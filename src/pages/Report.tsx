@@ -16,6 +16,7 @@ function initTestimonials(container: HTMLElement): () => void {
     const icon = container.querySelector<SVGElement>('#tmIcon');
     const prevBtn = container.querySelector<HTMLButtonElement>('#tmPrev');
     const nextBtn = container.querySelector<HTMLButtonElement>('#tmNext');
+    const status = container.querySelector<HTMLElement>('#tmStatus');
     if (!root || !track || !dotsWrap || !count || !playBtn || !icon || !prevBtn || !nextBtn) return () => {};
 
     const slides = Array.from(root.querySelectorAll<HTMLElement>('.tm-slide'));
@@ -38,7 +39,7 @@ function initTestimonials(container: HTMLElement): () => void {
         b.className = 'tm-dot';
         b.setAttribute('aria-label', `Show testimonial ${n + 1}`);
         b.innerHTML = '<i></i>';
-        b.addEventListener('click', () => show(n));
+        b.addEventListener('click', () => show(n, true));
         dotsWrap.appendChild(b);
         return b;
     });
@@ -68,17 +69,31 @@ function initTestimonials(container: HTMLElement): () => void {
         if (paused || hold) return;
         timer = setTimeout(() => show(i + 1), ms);
     }
-    function show(n: number) {
+    // Slides the person changes themselves (buttons, dots, arrow keys) are
+    // announced through a polite status region, whether or not the slideshow
+    // is playing; automatic rotation is never announced (WCAG 4.1.3, 2.2.2).
+    function announce() {
+        if (!status) return;
+        const s = slides[i];
+        const tag = s.querySelector('.tm-tag')?.textContent?.trim() ?? '';
+        const quote = s.querySelector('blockquote')?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
+        const who = s.querySelector('figcaption')?.textContent?.trim() ?? '';
+        status.textContent = '';
+        // A fresh text node on the next frame, so repeating a slide is announced again.
+        requestAnimationFrame(() => { status.textContent = `Testimonial ${i + 1} of ${slides.length}: ${tag}. ${quote} ${who}`.trim(); });
+    }
+    function show(n: number, byUser = false) {
         i = (n + slides.length) % slides.length;
         render();
         schedule(dur(slides[i]));
+        if (byUser) announce();
     }
     function setPaused(p: boolean) {
         paused = p;
         root!.classList.toggle('playing', !p);
         playBtn!.setAttribute('aria-label', p ? 'Play slideshow' : 'Pause slideshow');
         icon!.innerHTML = p ? PLAY_ICON : PAUSE_ICON;
-        track!.setAttribute('aria-live', p ? 'polite' : 'off');
+        track!.setAttribute('aria-live', 'off'); // announcements go through #tmStatus
         if (p) clearTimeout(timer);
         else { render(); schedule(dur(slides[i])); }
     }
@@ -96,15 +111,15 @@ function initTestimonials(container: HTMLElement): () => void {
         }
     }
 
-    const onPrev = () => show(i - 1);
-    const onNext = () => show(i + 1);
+    const onPrev = () => show(i - 1, true);
+    const onNext = () => show(i + 1, true);
     const onPlay = () => setPaused(!paused);
     const onEnter = () => setHold(true);
     const onLeave = () => setHold(false);
     const onFocusOut = (e: FocusEvent) => { if (!root.contains(e.relatedTarget as Node | null)) setHold(false); };
     const onKey = (e: KeyboardEvent) => {
-        if (e.key === 'ArrowLeft') show(i - 1);
-        else if (e.key === 'ArrowRight') show(i + 1);
+        if (e.key === 'ArrowLeft') show(i - 1, true);
+        else if (e.key === 'ArrowRight') show(i + 1, true);
     };
     const onVisibility = () => setHold(document.hidden);
 

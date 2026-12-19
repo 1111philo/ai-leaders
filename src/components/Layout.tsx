@@ -315,8 +315,11 @@ const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
                                                             handleAnchorClick(e, link.href);
                                                             setOpenMenu(null);
                                                         }}
-                                                        className={`block px-5 py-2.5 text-sm transition-colors focus:outline-none focus-visible:bg-white/10 focus-visible:text-white focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white ${activeSection === link.id
-                                                            ? 'text-white'
+                                                        // The section in view is marked by a bar and weight as well
+                                                        // as colour, and exposed to assistive tech (WCAG 1.4.1).
+                                                        aria-current={location.pathname === item.path && activeSection === link.id ? 'location' : undefined}
+                                                        className={`block px-5 py-2.5 text-sm transition-colors focus:outline-none focus-visible:bg-white/10 focus-visible:text-white focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white ${location.pathname === item.path && activeSection === link.id
+                                                            ? 'text-white font-semibold shadow-[inset_3px_0_0_0_white]'
                                                             : 'text-zinc-300 hover:text-white hover:bg-white/5'
                                                             }`}
                                                     >
@@ -421,7 +424,8 @@ const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
                                                 <Link
                                                     to={link.href}
                                                     onClick={(e) => { handleAnchorClick(e, link.href, true); setIsMobileMenuOpen(false); }}
-                                                    className={`block py-2 text-sm transition-colors ${activeSection === link.id ? 'text-white' : 'text-zinc-300 hover:text-white'}`}
+                                                    aria-current={location.pathname === item.path && activeSection === link.id ? 'location' : undefined}
+                                                    className={`block py-2 text-sm transition-colors ${location.pathname === item.path && activeSection === link.id ? 'text-white font-semibold' : 'text-zinc-300 hover:text-white'}`}
                                                 >
                                                     {link.name}
                                                 </Link>
